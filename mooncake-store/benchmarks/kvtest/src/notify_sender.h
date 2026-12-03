@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -62,6 +63,7 @@ class NotifySender {
     // Wait until every submitted job (queue + in-flight) completes.
     void Drain();
 
+    // Discard queued jobs, wake producers, and join active sends.
     void Stop();
 
     Stats GetStats() const;
@@ -74,6 +76,7 @@ class NotifySender {
         std::string peer;
         NotifyBatch batch;
         int64_t enqueued_us{0};
+        std::shared_ptr<std::atomic<size_t>> batch_pending;
     };
 
     void Worker();

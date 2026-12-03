@@ -10,6 +10,7 @@
 #include "vsegment/vsegment_oplog_mode.h"
 #include "vsegment/partition_quota_planner.h"
 #include "master_service.h"
+#include "master_service/master_service_test_peer.h"
 #include "rpc_types.h"
 
 #include "crc32c.h"
@@ -3642,6 +3643,228 @@ TEST(BuildDiscoveredQuotaPlanTest, AutoMediumModeSkipsInsufficientMedium) {
     ASSERT_EQ(request.profile_specs.size(), 1u);
     EXPECT_EQ(request.profile_specs[0].required_medium, "NVMe");
     EXPECT_EQ(request.default_profile, "default-NVMe");
+}
+
+}  // namespace
+}  // namespace mooncake::vsegment
+
+namespace mooncake::vsegment {
+namespace {
+
+class VSegmentPartitionEvictionTest : public ::testing::Test {
+   protected:
+    void SetUp() override {
+        MasterServiceConfig config;
+        config.default_kv_lease_ttl = 0;
+        config.eviction_high_watermark_ratio = 0.9;
+        config.eviction_ratio = 0.1;
+        master_ = std::make_unique<MasterService>(config);
+        test::MasterServiceTestPeer::EvictionRunning(*master_) = false;
+        auto& thread = test::MasterServiceTestPeer::EvictionThread(*master_);
+        if (thread.joinable()) thread.join();
+
+        partition_ = std::to_string(cvm::KeySlot(TenantId::Default(), "new"));
+        PartitionPhysicalQuotaSnapshot quota;
+        quota.config_generation = 1;
+        quota.policy_digest = "eviction-test";
+        quota.default_profile = "default";
+        quota.profile_specs = {Profile()};
+        for (const auto& id : {partition_, std::string("other")}) {
+            quota.quotas.push_back(
+                {id, "default", "DRAM",
+                 {{id + "-a", 0, 256}, {id + "-b", 0, 256}}});
+        }
+        service_ = std::make_shared<VSegmentService>(quota);
+        for (const auto& id : {partition_, std::string("other")})
+            ASSERT_EQ(service_->AddPartition(id, 1, Committer()), ErrorCode::OK);
+        master_->SetVSegmentService(service_);
+    }
+
+    void Publish(const std::string& partition, const std::string& key,
+                 uint64_t bytes, bool hard_pin = false,
+                 bool live_lease = false, bool soft_pin = false,
+                 bool referenced = false, const std::string& profile = {}) {
+        auto result = service_->StartPutOwned(partition, key, bytes, profile);
+        ASSERT_TRUE(result) << result.detail;
+        ASSERT_EQ(service_->CommitPutOwned(
+                      result.replica, key,
+                      TenantId::Default().MakeScopedKey(key)), ErrorCode::OK);
+        std::vector<Replica> replicas;
+        replicas.emplace_back(result.replica, ReplicaStatus::COMPLETE);
+        if (referenced) replicas.back().inc_refcnt();
+        auto& ns = test::MasterServiceTestPeer::Namespaces(*master_)
+                       .GetOrCreate(TenantId::Default());
+        auto hold = ns.objects.WriteKey(key);
+        const auto now = std::chrono::system_clock::now();
+        std::optional<std::chrono::system_clock::time_point> soft_deadline;
+        if (soft_pin) soft_deadline = now + std::chrono::hours(1);
+        (void)hold.Publish(generate_uuid(), now, bytes, std::move(replicas),
+                           soft_deadline, hard_pin, ObjectDataType::UNKNOWN, "",
+                           TenantId::Default(), key);
+        SpinLocker locker(&hold.metadata().lock);
+        hold.metadata().lease_->SetDeadline(
+            now + (live_lease ? std::chrono::hours(1) : -std::chrono::hours(1)));
+    }
+
+    bool Resident(const std::string& key) {
+        auto* ns = test::MasterServiceTestPeer::Namespaces(*master_)
+                       .Lookup(TenantId::Default());
+        if (!ns) return false;
+        auto hold = ns->objects.Read(key);
+        return hold && hold->has_object();
+    }
+
+    std::unique_ptr<MasterService> master_;
+    std::shared_ptr<VSegmentService> service_;
+    std::string partition_;
+};
+
+TEST_F(VSegmentPartitionEvictionTest, WatermarkIsLocalAndSpaceIsReused) {
+    Publish(partition_, "old", 512);
+    Publish("other", "other-object", 512);
+    test::MasterServiceTestPeer peer(*master_);
+    ASSERT_TRUE(peer.EvictVSegmentPartition(partition_));
+    EXPECT_FALSE(Resident("old"));
+    EXPECT_TRUE(Resident("other-object"));
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 0u);
+    EXPECT_EQ(service_->EvictionUsage("other").used_bytes, 512u);
+    EXPECT_TRUE(service_->StartPutOwned(partition_, "reuse", 512));
+}
+
+TEST_F(VSegmentPartitionEvictionTest, BelowWatermarkDoesNotEvict) {
+    Publish(partition_, "old", 256);
+    test::MasterServiceTestPeer peer(*master_);
+    EXPECT_FALSE(peer.EvictVSegmentPartition(partition_));
+    EXPECT_TRUE(Resident("old"));
+}
+
+TEST_F(VSegmentPartitionEvictionTest, StopsAtLowWatermark) {
+    for (int i = 0; i < 4; ++i)
+        Publish(partition_, "old-" + std::to_string(i), 128);
+    test::MasterServiceTestPeer peer(*master_);
+    EXPECT_TRUE(peer.EvictVSegmentPartition(partition_));
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 384u);
+}
+
+TEST_F(VSegmentPartitionEvictionTest, ExplicitProfileDoesNotEvictOtherProfile) {
+    PartitionPhysicalQuotaSnapshot quota;
+    quota.config_generation = 1;
+    quota.policy_digest = "profile-eviction";
+    quota.default_profile = "default";
+    auto cold = Profile();
+    cold.name = "cold";
+    quota.profile_specs = {Profile(), cold};
+    for (const auto& name : {std::string("default"), std::string("cold")})
+        quota.quotas.push_back(
+            {partition_, name, "DRAM",
+             {{name + "-a", 0, 256}, {name + "-b", 0, 256}}});
+    service_ = std::make_shared<VSegmentService>(quota);
+    ASSERT_EQ(service_->AddPartition(partition_, 1, Committer()), ErrorCode::OK);
+    master_->SetVSegmentService(service_);
+    Publish(partition_, "cold-object", 512, false, false, false, false, "cold");
+    Publish(partition_, "old", 256, false, false, false, false, "default");
+    test::MasterServiceTestPeer peer(*master_);
+    EXPECT_TRUE(peer.EvictVSegmentPartition(partition_, "default", 64));
+    EXPECT_TRUE(Resident("cold-object"));
+    EXPECT_FALSE(Resident("old"));
+    EXPECT_EQ(service_->EvictionUsage(partition_, "cold").used_bytes, 512u);
+}
+
+TEST_F(VSegmentPartitionEvictionTest, UncreatedCapacityDoesNotTriggerEarlyEviction) {
+    auto config = Config();
+    VSegmentManager manager(config, {Profile()}, Committer());
+    ASSERT_EQ(manager.EnsureInitialVSegments(), ErrorCode::OK);
+    auto started = manager.StartPut("op", 512);
+    ASSERT_TRUE(started);
+    auto usage = manager.EvictionUsage();
+    EXPECT_EQ(usage.capacity_bytes, 1024u);
+    EXPECT_EQ(usage.used_bytes, 512u);
+    EXPECT_EQ(usage.writable_vsegments.size(), 1u);
+    EXPECT_TRUE(manager.EvictionUsage({}, 1024).writable_vsegments.empty());
+}
+
+TEST_F(VSegmentPartitionEvictionTest, AllocationFailureEvictsAndRetries) {
+    Publish(partition_, "old", 512);
+    Publish("other", "other-object", 512);
+    tl::expected<std::optional<PutStartResult>, ErrorCode> result;
+    const auto client = generate_uuid();
+    for (int i = 0; i < 20; ++i) {
+        result = master_->TryVSegmentPutStart(
+            client, "new", TenantId::Default(), 64, ReplicateConfig{});
+        if (result || result.error() != ErrorCode::VSEGMENT_CREATING) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    ASSERT_TRUE(result) << toString(result.error());
+    ASSERT_TRUE(result->has_value());
+    EXPECT_FALSE(Resident("old"));
+    EXPECT_TRUE(Resident("other-object"));
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 64u);
+}
+
+TEST_F(VSegmentPartitionEvictionTest, PreservesPinsLeasesAndReferences) {
+    Publish(partition_, "hard", 128, true);
+    Publish(partition_, "lease", 128, false, true);
+    Publish(partition_, "soft", 128, false, false, true);
+    Publish(partition_, "ref", 128, false, false, false, true);
+    test::MasterServiceTestPeer peer(*master_);
+    EXPECT_FALSE(peer.EvictVSegmentPartition(partition_));
+    for (const auto& key : {"hard", "lease", "soft", "ref"})
+        EXPECT_TRUE(Resident(key)) << key;
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 512u);
+}
+
+TEST_F(VSegmentPartitionEvictionTest, OversizedRequestDoesNotDiscardObjects) {
+    Publish(partition_, "old", 512);
+    auto result = master_->TryVSegmentPutStart(
+        generate_uuid(), "new", TenantId::Default(), 1024, ReplicateConfig{});
+    EXPECT_FALSE(result);
+    EXPECT_TRUE(Resident("old"));
+}
+
+TEST_F(VSegmentPartitionEvictionTest, WaitsForDurabilityAndRangeRelease) {
+    Publish(partition_, "old", 512);
+    std::promise<void> entered;
+    auto entered_future = entered.get_future();
+    std::promise<void> allow;
+    auto gate = allow.get_future().share();
+    auto writer = std::make_unique<OrderedOpLogWriter>(
+        OrderedOpLogWriterConfig{},
+        [&](const OpLogBatchRecord& batch, const DurablePrefix&) {
+            EXPECT_EQ(batch.entries.size(), 1u);
+            EXPECT_EQ(batch.entries.front().op_type, OpType::REMOVE);
+            entered.set_value();
+            gate.wait();
+            return ErrorCode::OK;
+        });
+    writer->Start();
+    test::MasterServiceTestPeer peer(*master_);
+    peer.SetVSegmentEvictionWriter(std::move(writer));
+    auto run = std::async(std::launch::async, [&] {
+        return peer.EvictVSegmentPartition(partition_);
+    });
+    EXPECT_EQ(entered_future.wait_for(std::chrono::seconds(2)),
+              std::future_status::ready);
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 512u);
+    EXPECT_EQ(run.wait_for(std::chrono::milliseconds(10)),
+              std::future_status::timeout);
+    allow.set_value();
+    EXPECT_TRUE(run.get());
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 0u);
+    EXPECT_TRUE(service_->StartPutOwned(partition_, "reuse", 512));
+}
+
+TEST_F(VSegmentPartitionEvictionTest, FailedJournalDoesNotReleaseSpace) {
+    Publish(partition_, "old", 512);
+    auto writer = std::make_unique<OrderedOpLogWriter>(
+        OrderedOpLogWriterConfig{},
+        [](const OpLogBatchRecord&, const DurablePrefix&) {
+            return ErrorCode::INVALID_PARAMS;
+        });
+    writer->Start();
+    test::MasterServiceTestPeer peer(*master_);
+    peer.SetVSegmentEvictionWriter(std::move(writer));
+    EXPECT_FALSE(peer.EvictVSegmentPartition(partition_));
+    EXPECT_EQ(service_->EvictionUsage(partition_).used_bytes, 512u);
 }
 
 }  // namespace

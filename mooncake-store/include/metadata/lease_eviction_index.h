@@ -60,7 +60,9 @@ class LeaseEvictionIndex final : public EvictionIndex {
     [[nodiscard]] static bool Qualifies(const ObjectMetadata& metadata) {
         return !metadata.IsHardPinned() &&
                metadata.HasReplica([](const Replica& replica) {
-                   return replica.is_memory_replica() && replica.is_completed();
+                   return (replica.is_memory_replica() ||
+                           replica.is_vsegment_replica()) &&
+                          replica.is_completed();
                });
     }
 

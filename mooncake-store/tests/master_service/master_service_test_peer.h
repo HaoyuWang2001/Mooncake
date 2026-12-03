@@ -82,6 +82,17 @@ class MasterServiceTestPeer {
 
     // Drive one tenant watermark eviction pass without the periodic worker.
     void RunTenantEvictForTesting();
+    bool EvictVSegmentPartition(const std::string& partition_id,
+                               const std::string& profile = {},
+                               uint64_t allocation_bytes = 0) {
+        return service_.EvictVSegmentPartition(partition_id, profile,
+                                               allocation_bytes);
+    }
+    void SetVSegmentEvictionWriter(
+        std::unique_ptr<OrderedOpLogWriter> writer) {
+        service_.enable_oplog_ = true;
+        service_.ordered_oplog_writer_ = std::move(writer);
+    }
 
     // The service's walk over the namespaces that hold objects.
     void VisitNamespaces(

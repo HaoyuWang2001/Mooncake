@@ -1,3 +1,4 @@
+#include "transfer_spdiag.h"
 // Copyright 2026 KVCache.AI
 // SPDX-License-Identifier: Apache-2.0
 
@@ -1537,6 +1538,8 @@ void UbWorkers::scanTimeouts() {
 }
 
 void UbWorkers::releaseInflight(const std::shared_ptr<Inflight>& inflight) {
+    mooncake::transfer_diag::Scope perf_scope_SD_TENT_RELEASE(
+        PerfKey::SD_TENT_RELEASE);
     bool expected = false;
     if (!inflight || !inflight->resources_released.compare_exchange_strong(
                          expected, true, std::memory_order_acq_rel)) {

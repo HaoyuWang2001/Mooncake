@@ -1527,6 +1527,10 @@ class MasterService {
     // raises it again when the round could free nothing that was there to
     // free.
     void BatchEvict(double evict_ratio_target, double evict_ratio_lowerbound);
+    bool EvictVSegmentPartition(const std::string& partition_id,
+                               const std::string& profile_name = {},
+                               uint64_t allocation_bytes = 0,
+                               uint64_t allocation_length = 0);
     void NoFBatchEvict(double evict_ratio_target,
                        double evict_ratio_lowerbound);
     using NamespaceEvictionResult = StoreControl::EvictionResult;
@@ -2106,6 +2110,7 @@ class MasterService {
     // report-driven worker can both observe a shortfall, and BatchEvict has no
     // re-entrancy protection.
     std::mutex legacy_eviction_mutex_;
+    std::mutex vsegment_eviction_mutex_;
     static constexpr uint64_t kEvictionThreadSleepMs =
         10;  // 10 ms sleep between eviction checks
 

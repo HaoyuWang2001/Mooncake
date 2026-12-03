@@ -64,6 +64,11 @@ class VSegmentService final {
     // number of installed partition managers, and the number of vsegments
     // (active + preparing) across them.
     size_t PartitionCount();
+    std::vector<std::string> InstalledPartitionIds();
+    PartitionEvictionUsage EvictionUsage(
+        const std::string& partition_id,
+        const std::string& profile_name = {},
+        uint64_t minimum_allocation_bytes = 0);
     size_t VSegmentCount();
     // 注入运行时坏端点排除集提供者，并向所有已存在的 partition manager
     // 透传；后续新增的 manager 在 AddPartition 时同样透传。物理分配时用

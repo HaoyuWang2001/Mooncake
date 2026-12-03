@@ -288,7 +288,14 @@ struct MasterService::MemoryEviction {
     // record is durable, which also tears down an object left with nothing.
     class OpLogReclaimer final : public eviction::Reclaimer {
        public:
-        explicit OpLogReclaimer(MasterService& service) : service_(service) {}
+        struct Completion {
+            uint64_t sequence;
+            std::future<void> finalized;
+        };
+        explicit OpLogReclaimer(
+            MasterService& service,
+            std::vector<Completion>* completions = nullptr)
+            : service_(service), completions_(completions) {}
 
         tl::expected<eviction::Effect, ErrorCode> Apply(
             metadata::Namespace& ns, const route::WriteGuard& hold,
@@ -316,6 +323,8 @@ struct MasterService::MemoryEviction {
                 removed_ids.push_back(replica.id());
                 replica.mark_removed();
             });
+            auto finalized =
+                completions_ ? std::make_shared<std::promise<void>>() : nullptr;
             auto persisted = service_.AppendReservedOpLogWithDurableFinalize(
                 std::move(reservation.value()),
                 remaining.empty() ? OpType::REMOVE : OpType::PUT_END,
@@ -324,9 +333,11 @@ struct MasterService::MemoryEviction {
                     ? std::string{}
                     : service_.SerializeMetadataForOpLogFromReplicaDescriptors(
                           metadata, remaining),
-                [this, removed_ids](const OpLogEntry& durable_entry) {
-                    service_.FinalizeRemovedReplicasAfterDurable(durable_entry,
-                                                                 removed_ids);
+                [service = &service_, removed_ids, finalized](
+                    const OpLogEntry& durable_entry) {
+                    service->FinalizeRemovedReplicasAfterDurable(durable_entry,
+                                                                removed_ids);
+                    if (finalized) finalized->set_value();
                 });
             if (!persisted) {
                 for (const auto& id : removed_ids) {
@@ -339,6 +350,10 @@ struct MasterService::MemoryEviction {
                              << ", err=" << static_cast<int>(persisted.error())
                              << ", stopping eviction scan";
                 return tl::make_unexpected(persisted.error());
+            }
+            if (completions_) {
+                completions_->push_back(
+                    {persisted->sequence_id, finalized->get_future()});
             }
             eviction::Effect effect;
             effect.released_bytes = metadata.TotalLength() * removed_ids.size();
@@ -355,6 +370,7 @@ struct MasterService::MemoryEviction {
 
        private:
         MasterService& service_;
+        std::vector<Completion>* completions_;
     };
 
     class OffloadQueue final : public eviction::OffloadQueue {
@@ -1587,6 +1603,37 @@ MasterService::TryVSegmentPutStart(const UUID& client_id,
     auto reservations = vsegment_service_->StartPutReplicasOwned(
         partition_id, operation_ids, slice_length,
         config.vsegment_profile_name);
+    if (!reservations &&
+        (reservations.error() == ErrorCode::NO_AVAILABLE_HANDLE ||
+         reservations.error() ==
+             ErrorCode::VSEGMENT_STATIC_QUOTA_INSUFFICIENT)) {
+        state_lock.unlock();
+        if (weight_lock) weight_lock->unlock();
+        const auto usage = vsegment_service_->EvictionUsage(
+            partition_id, config.vsegment_profile_name, slice_length);
+        const bool reclaimed =
+            config.replica_num <= usage.writable_vsegments.size() &&
+            slice_length <= usage.max_allocation_bytes &&
+            EvictVSegmentPartition(
+                partition_id, config.vsegment_profile_name,
+                SaturatingMultiply(slice_length, config.replica_num),
+                slice_length);
+        if (weight_lock) {
+            weight_lock->lock();
+            if (!weight_manager_.AllowsGroupMemberMutation(plan->group_id))
+                return tl::make_unexpected(
+                    ErrorCode::UNAVAILABLE_IN_CURRENT_STATUS);
+        }
+        state_lock.lock();
+        ready = CheckVSegmentServiceability(partition_id);
+        if (ready != ErrorCode::OK) return tl::make_unexpected(ready);
+        ready = CheckSlotWritable(cvm::KeySlot(*normalized, key));
+        if (ready != ErrorCode::OK) return tl::make_unexpected(ready);
+        if (reclaimed)
+            reservations = vsegment_service_->StartPutReplicasOwned(
+                partition_id, operation_ids, slice_length,
+                config.vsegment_profile_name);
+    }
     if (!reservations) return tl::make_unexpected(reservations.error());
     std::vector<Replica> replicas;
     replicas.reserve(reservations->size());
@@ -14889,6 +14936,7 @@ void MasterService::EvictionThreadFunc() {
 
     auto last_discard_time = std::chrono::system_clock::now();
     auto next_dfs_eviction_time = std::chrono::steady_clock::now();
+    auto next_vsegment_eviction_time = std::chrono::steady_clock::now();
     while (eviction_running_) {
         // RFC #4700 slice 1: eviction, tenant watermark eviction, DFS/NoF
         // eviction, expired-processing discard and promotion retry all
@@ -14900,6 +14948,15 @@ void MasterService::EvictionThreadFunc() {
             continue;
         }
 
+        const auto steady_now = std::chrono::steady_clock::now();
+        if (vsegment_service_ && steady_now >= next_vsegment_eviction_time) {
+            for (const auto& id : vsegment_service_->InstalledPartitionIds()) {
+                if (!eviction_running_) break;
+                EvictVSegmentPartition(id);
+            }
+            next_vsegment_eviction_time =
+                steady_now + std::chrono::milliseconds(100);
+        }
         const auto now = std::chrono::system_clock::now();
         double used_ratio = segment_manager_.GetMemoryUsage().used_ratio();
         if (used_ratio > eviction_high_watermark_ratio_ ||
@@ -15512,6 +15569,99 @@ void MasterService::RunBatchEvictForTesting(double evict_ratio_target,
 void MasterService::RunNoFBatchEvictForTesting(double evict_ratio_target,
                                                double evict_ratio_lowerbound) {
     NoFBatchEvict(evict_ratio_target, evict_ratio_lowerbound);
+}
+
+bool MasterService::EvictVSegmentPartition(
+    const std::string& partition_id, const std::string& profile_name,
+    uint64_t allocation_bytes, uint64_t allocation_length) {
+    std::unique_lock<std::mutex> run_lock(vsegment_eviction_mutex_,
+                                        std::try_to_lock);
+    if (!run_lock.owns_lock()) return false;
+    std::shared_lock<std::shared_mutex> state_lock(master_state_mutex_);
+    if (!vsegment_service_ ||
+        CheckVSegmentServiceability(partition_id) != ErrorCode::OK)
+        return false;
+    const auto usage =
+        vsegment_service_->EvictionUsage(partition_id, profile_name,
+                                        allocation_length);
+    if (usage.capacity_bytes == 0 || usage.used_bytes == 0 ||
+        usage.writable_vsegments.empty() ||
+        allocation_bytes > usage.capacity_bytes)
+        return false;
+    const double high = eviction_high_watermark_ratio_;
+    if (allocation_bytes == 0 &&
+        static_cast<double>(usage.used_bytes) <= usage.capacity_bytes * high)
+        return false;
+    const double low = std::max(0.0, high - eviction_ratio_);
+    const auto low_bytes = static_cast<uint64_t>(usage.capacity_bytes * low);
+    const uint64_t target = std::max(
+        allocation_bytes,
+        usage.used_bytes > low_bytes ? usage.used_bytes - low_bytes : 0);
+
+    class PartitionPolicy final : public eviction::EvictionPolicy {
+       public:
+        PartitionPolicy(const eviction::EvictionPolicy& inner,
+                        const std::string& partition,
+                        const std::set<std::string>& writable)
+            : inner_(inner), partition_(partition), writable_(writable) {}
+
+        tl::expected<eviction::Plan, eviction::SkipReason> Decide(
+            const eviction::Candidate& candidate) const override {
+            auto plan = inner_.Decide(candidate);
+            if (!plan) return plan;
+            std::erase_if(plan->release, [&](const ReplicaID& id) {
+                for (const auto& replica :
+                     candidate.metadata.GetAllReplicas()) {
+                    if (replica.id() != id || !replica.is_vsegment_replica())
+                        continue;
+                    const auto& desc = replica.get_vsegment_descriptor();
+                    return desc.partition_id != partition_ ||
+                           !writable_.contains(desc.vsegment_id);
+                }
+                return true;
+            });
+            if (plan->release.empty())
+                return tl::make_unexpected(
+                    eviction::SkipReason::kNothingToRelease);
+            return plan;
+        }
+
+       private:
+        const eviction::EvictionPolicy& inner_;
+        const std::string& partition_;
+        const std::set<std::string>& writable_;
+    } policy(memory_eviction_->policy, partition_id, usage.writable_vsegments);
+
+    std::vector<MemoryEviction::OpLogReclaimer::Completion> completions;
+    MemoryEviction::OpLogReclaimer durable(*this, &completions);
+    eviction::Reclaimer& reclaimer =
+        enable_oplog_ ? static_cast<eviction::Reclaimer&>(durable)
+                      : static_cast<eviction::Reclaimer&>(
+                            memory_eviction_->immediate);
+    eviction::Evictor evictor(namespaces_, policy, reclaimer,
+                             memory_eviction_->observers);
+    std::vector<TenantId> tenants;
+    namespaces_.Visit([&](const TenantId& id, metadata::Namespace&) {
+        tenants.push_back(id);
+    });
+    uint64_t released = 0;
+    for (const auto& tenant : tenants) {
+        const auto report = evictor.Run(
+            tenant, eviction::ByteGoal{.target_bytes = target - released});
+        released += report.released_bytes;
+        if (report.stopped || released >= target) break;
+    }
+    // Finalizers acquire master/key locks themselves. Wait only after releasing
+    // this pass's locks; durability alone does not mean the range is reusable.
+    state_lock.unlock();
+    for (auto& completion : completions) {
+        if (ordered_oplog_writer_->WaitDurable(
+                completion.sequence, std::chrono::milliseconds(1000)) !=
+            ErrorCode::OK)
+            return false;
+        completion.finalized.get();
+    }
+    return released > 0;
 }
 
 void MasterService::BatchEvict(double evict_ratio_target,

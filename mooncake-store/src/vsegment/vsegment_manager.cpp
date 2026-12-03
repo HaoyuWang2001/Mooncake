@@ -1253,6 +1253,7 @@ bool VSegmentManager::FindView(const std::string& vsegment_id,
 void VSegmentManager::ComputePoolCapacity() {
     quota_bytes_ = 0;
     capacity_bytes_ = 0;
+    profile_capacity_bytes_.clear();
     for (const auto& config : quota_configs_) {
         auto profile = profiles_.find(config.profile_name);
         if (profile == profiles_.end()) continue;
@@ -1273,7 +1274,36 @@ void VSegmentManager::ComputePoolCapacity() {
         // groups * members first cannot overflow.
         const uint64_t groups = units / members;
         capacity_bytes_ += (groups * members) * extent;
+        profile_capacity_bytes_[config.profile_name] +=
+            (groups * members) * extent;
     }
+}
+
+PartitionEvictionUsage VSegmentManager::EvictionUsage(
+    const std::string& profile_name, uint64_t minimum_allocation_bytes) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    PartitionEvictionUsage usage;
+    if (!owned_ || degraded_) return usage;
+    if (profile_name.empty()) {
+        usage.capacity_bytes = capacity_bytes_;
+    } else if (auto it = profile_capacity_bytes_.find(profile_name);
+               it != profile_capacity_bytes_.end()) {
+        usage.capacity_bytes = it->second;
+    }
+    for (const auto& [id, managed] : vsegments_) {
+        if (!profile_name.empty() && managed.profile_name != profile_name)
+            continue;
+        if (managed.lifecycle == Lifecycle::RETIRED) continue;
+        usage.used_bytes += managed.view.logical_capacity -
+                            managed.logical_allocator->FreeBytes();
+        if (managed.lifecycle == Lifecycle::ACTIVE &&
+            managed.view.logical_capacity >= minimum_allocation_bytes) {
+            usage.writable_vsegments.insert(id);
+            usage.max_allocation_bytes = std::max(
+                usage.max_allocation_bytes, managed.view.logical_capacity);
+        }
+    }
+    return usage;
 }
 
 VSegmentManagerStats VSegmentManager::Stats() const {

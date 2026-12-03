@@ -32,7 +32,16 @@ NotifySender::~NotifySender() { Stop(); }
 bool NotifySender::Dispatch(const std::vector<std::string> &targets,
                             const NotifyBatch &batch) {
     if (targets.empty()) return true;
-    const uint64_t base = completed_.load(std::memory_order_acquire);
+    if (overflow_ == Overflow::kDrop) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (stopping_) return false;
+        if (queue_max_ != 0 && queue_.size() >= queue_max_) {
+            dropped_.fetch_add(targets.size(), std::memory_order_relaxed);
+            return false;
+        }
+    }
+    const auto batch_pending =
+        async_ ? nullptr : std::make_shared<std::atomic<size_t>>(0);
     size_t enqueued = 0;
     bool all_submitted = true;
 
@@ -62,6 +71,8 @@ bool NotifySender::Dispatch(const std::vector<std::string> &targets,
                 job.peer = peer;
                 job.batch = batch;
                 job.enqueued_us = NowUs();
+                job.batch_pending = batch_pending;
+                if (batch_pending) batch_pending->fetch_add(1);
                 queue_.push_back(std::move(job));
                 ++pending_;
                 ++enqueued;
@@ -80,8 +91,7 @@ bool NotifySender::Dispatch(const std::vector<std::string> &targets,
     if (!async_ && enqueued > 0) {
         std::unique_lock<std::mutex> lock(mutex_);
         cv_idle_.wait(lock, [&] {
-            return completed_.load(std::memory_order_acquire) >=
-                       base + enqueued ||
+            return batch_pending->load(std::memory_order_acquire) == 0 ||
                    stopping_;
         });
     }
@@ -95,13 +105,17 @@ void NotifySender::Drain() {
 
 void NotifySender::Stop() {
     if (stopping_.load(std::memory_order_acquire)) return;
-    Drain();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (stopping_) return;
         stopping_ = true;
+        dropped_.fetch_add(queue_.size(), std::memory_order_relaxed);
+        pending_ -= queue_.size();
+        queue_.clear();
     }
     cv_work_.notify_all();
+    cv_space_.notify_all();
+    cv_idle_.notify_all();
     for (auto &worker : workers_) {
         if (worker.joinable()) worker.join();
     }
@@ -159,6 +173,7 @@ void NotifySender::Worker() {
             std::lock_guard<std::mutex> lock(mutex_);
             --active_;
             --pending_;
+            if (job.batch_pending) job.batch_pending->fetch_sub(1);
             if (ok) {
                 ok_.fetch_add(1, std::memory_order_relaxed);
             } else {

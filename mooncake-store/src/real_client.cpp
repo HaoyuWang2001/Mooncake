@@ -1,3 +1,4 @@
+#include "transfer_spdiag.h"
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -4766,6 +4767,8 @@ std::shared_ptr<BufferHandle> RealClient::get_buffer_internal(
     const std::string &key,
     const std::shared_ptr<ClientBufferAllocator> &client_buffer_allocator,
     bool heal_dangling_disk_replica) {
+    mooncake::transfer_diag::Scope perf_scope_SD_GET_BUFFER(
+        PerfKey::SD_GET_BUFFER);
     if (!client_) {
         LOG(ERROR) << "Client is not initialized";
         return nullptr;
@@ -4782,7 +4785,8 @@ std::shared_ptr<BufferHandle> RealClient::get_buffer_internal(
 
     // Sampling gates successful emissions only; failures always emit.
     const bool breakdown_log = mooncake::logging::ShouldSampleHiFreqLog(
-        mooncake::logging::CurrentTraceId());
+        mooncake::logging::CurrentTraceId()) ||
+        mooncake::transfer_diag::enabled();
     const auto t0 = std::chrono::steady_clock::now();
     const auto t0_wall = std::chrono::system_clock::now();
     auto t_query = t0, t_local_endpoints = t0, t_select = t0, t_alloc = t0;
@@ -4809,6 +4813,19 @@ std::shared_ptr<BufferHandle> RealClient::get_buffer_internal(
                                                                         begin)
                 .count();
         };
+        if (ab_trace.has_value()) ab_trace->recordRead(now);
+        mooncake::transfer_diag::record(
+            PerfKey::SD_READ_QUERY,
+            std::chrono::duration_cast<std::chrono::nanoseconds>(t_query - t0)
+                .count());
+        mooncake::transfer_diag::record(
+            PerfKey::SD_READ_SELECT,
+            std::chrono::duration_cast<std::chrono::nanoseconds>(t_select - t_query)
+                .count());
+        mooncake::transfer_diag::record(
+            PerfKey::SD_READ_ALLOC,
+            std::chrono::duration_cast<std::chrono::nanoseconds>(t_alloc - t_select)
+                .count());
         GetBufferBreakdownTiming timing;
         timing.query_total_us = span(t0, t_query);
         timing.select_us = span(t_query, t_select);
@@ -7233,6 +7250,8 @@ tl::expected<void, ErrorCode> RealClient::upsert_dummy_helper(
 tl::expected<void, ErrorCode> RealClient::upsert_from_internal(
     const std::string &key, void *buffer, size_t size,
     const ReplicateConfig &config) {
+    mooncake::transfer_diag::Scope perf_scope_SD_UPSERT_FROM(
+        PerfKey::SD_UPSERT_FROM);
     if (config.prefer_alloc_in_same_node) {
         LOG(ERROR) << "prefer_alloc_in_same_node is not supported.";
         return tl::unexpected(ErrorCode::INVALID_PARAMS);

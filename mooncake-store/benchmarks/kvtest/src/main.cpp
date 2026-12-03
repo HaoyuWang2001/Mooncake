@@ -1,5 +1,6 @@
 #include "basic.h"
 #include "config.h"
+#include "glog_compat.h"
 #include "http_transport.h"
 #include "maintenance.h"
 #include "metrics.h"
@@ -176,10 +177,10 @@ int main(int argc, char **argv) {
         return 2;
     }
 
+    // MC_LOG_DIR can initialize glog before main() via Transfer Engine's
+    // global config. Preserve its file logging configuration when present.
     mooncake::InitGoogleLoggingOnce(argv[0]);
-    if (FLAGS_log_dir.empty()) {
-        FLAGS_logtostderr = 1;
-    }
+    if (FLAGS_log_dir.empty()) FLAGS_logtostderr = 1;
     std::filesystem::create_directories(config.output_dir);
 
     auto client = RealClient::create();
@@ -218,7 +219,10 @@ int main(int argc, char **argv) {
 #endif
 
     MetricsCollector metrics(config.instance_id, config.metrics_interval_ms,
-                             config.output_dir, config.samples_max);
+                             config.output_dir, config.samples_max,
+                             config.record_raw_samples);
+    if (config.report_end_s > 0)
+        metrics.SetReportWindow(config.report_start_s, config.report_end_s);
     metrics.Start();
 
     std::unique_ptr<PipelineWriter> writer;
@@ -658,9 +662,8 @@ int main(int argc, char **argv) {
     // are waiting on our keep-alive readers observe EOF and can exit too
     // (breaks the mutual-wait deadlock between shutting-down instances).
     if (http_client) http_client->CloseIdle();
-    LOG(INFO) << "mooncake_kvtest shutdown: draining reader dispatcher";
+    LOG(INFO) << "mooncake_kvtest shutdown: stopping reader dispatcher";
     if (dispatcher) {
-        dispatcher->Drain(std::chrono::seconds(5));
         dispatcher->StopNow();
         dispatcher->Stop();
     }

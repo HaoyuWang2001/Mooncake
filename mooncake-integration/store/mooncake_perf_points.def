@@ -1,3 +1,5 @@
+// Only instrumented keys consume slots: SpDiag v1.0.0 supports 256 slots
+// including NONE. Unused definitions remain commented for reference.
 // === Python绑定层 ===
 PERF_KEY_DEF(GET_STORE_PY_GET,               "store_py.cpp::get",                          "Get")
 PERF_KEY_DEF(GET_STORE_PY_GET_BATCH,         "store_py.cpp::get_batch",                    "GetBatch")
@@ -5,42 +7,36 @@ PERF_KEY_DEF(GET_STORE_PY_GET_BATCH,         "store_py.cpp::get_batch",         
 // === RealClient核心逻辑层 ===
 PERF_KEY_DEF(GET_BUFFER_INTERNAL,            "store_py.cpp::get",                          "GetBuffer")
 PERF_KEY_DEF(GET_BATCH_BUFFER_INTERNAL,      "store_py.cpp::get_batch",                    "BatchGetBuffer")
-PERF_KEY_DEF(GET_BUFFER_INTERNAL_FULL,       "real_client.cpp::get_buffer",                "GetBufferInternal")
-PERF_KEY_DEF(GET_BATCH_BUFFER_INTERNAL_FULL, "real_client.cpp::batch_get_buffer",          "BatchGetBufferInternal")
-PERF_KEY_DEF(GET_INTO_INTERNAL,              "real_client.cpp::get_into",                  "GetIntoInternal")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL,        "real_client.cpp::batch_get_into",            "BatchGetIntoInternal")
+// Unused: PERF_KEY_DEF(GET_BUFFER_INTERNAL_FULL,       "real_client.cpp::get_buffer",                "GetBufferInternal")
+// Unused: PERF_KEY_DEF(GET_BATCH_BUFFER_INTERNAL_FULL, "real_client.cpp::batch_get_buffer",          "BatchGetBufferInternal")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL,              "real_client.cpp::get_into",                  "GetIntoInternal")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL,        "real_client.cpp::batch_get_into",            "BatchGetIntoInternal")
 
 // === get_buffer_internal 子步骤 ===
-PERF_KEY_DEF(GET_INTERNAL_QUERY,             "real_client.cpp::get_buffer_internal",       "Query")
-PERF_KEY_DEF(GET_INTERNAL_SELECT_REPLICA,    "real_client.cpp::get_buffer_internal",       "SelectReplica")
-PERF_KEY_DEF(GET_INTERNAL_ALLOC_BUFFER,      "real_client.cpp::get_buffer_internal",       "AllocBuffer")
-PERF_KEY_DEF(GET_INTERNAL_SSD_READ,          "real_client.cpp::get_buffer_internal",       "SSDRead")
-PERF_KEY_DEF(GET_INTERNAL_MEM_READ,          "real_client.cpp::get_buffer_internal",       "MemRead")
-PERF_KEY_DEF(GET_INTERNAL_DISK_READ,         "real_client.cpp::get_buffer_internal",       "DiskRead")
 
 // === batch_get_buffer_internal 子步骤 ===
-PERF_KEY_DEF(GET_BATCH_INTERNAL_QUERY,       "real_client.cpp::batch_get_buffer_internal", "BatchQuery")
-PERF_KEY_DEF(GET_BATCH_INTERNAL_PREPARATION, "real_client.cpp::batch_get_buffer_internal", "Preparation")
-PERF_KEY_DEF(GET_BATCH_INTERNAL_SELECT_REPLICA, "real_client.cpp::batch_get_buffer_internal", "SelectReplica")
-PERF_KEY_DEF(GET_BATCH_INTERNAL_ALLOC_BUFFER,       "real_client.cpp::batch_get_buffer_internal", "AllocBuffer")
-PERF_KEY_DEF(GET_BATCH_INTERNAL_SSD_READ,    "real_client.cpp::batch_get_buffer_internal", "SSDRead")
-PERF_KEY_DEF(GET_BATCH_INTERNAL_DATA_READ,   "real_client.cpp::batch_get_buffer_internal", "DataRead")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_QUERY,       "real_client.cpp::batch_get_buffer_internal", "BatchQuery")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_PREPARATION, "real_client.cpp::batch_get_buffer_internal", "Preparation")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_SELECT_REPLICA, "real_client.cpp::batch_get_buffer_internal", "SelectReplica")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_ALLOC_BUFFER,       "real_client.cpp::batch_get_buffer_internal", "AllocBuffer")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_SSD_READ,    "real_client.cpp::batch_get_buffer_internal", "SSDRead")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTERNAL_DATA_READ,   "real_client.cpp::batch_get_buffer_internal", "DataRead")
 
 // === get_into_internal steps ===
-PERF_KEY_DEF(GET_INTO_INTERNAL_QUERY,        "real_client.cpp::get_into_internal",         "Query")
-PERF_KEY_DEF(GET_INTO_INTERNAL_SELECT_REPLICA, "real_client.cpp::get_into_internal",       "SelectReplica")
-PERF_KEY_DEF(GET_INTO_INTERNAL_ALLOC_BUFFER, "real_client.cpp::get_into_internal",         "AllocBuffer")
-PERF_KEY_DEF(GET_INTO_INTERNAL_SSD_READ,     "real_client.cpp::get_into_internal",         "SSDRead")
-PERF_KEY_DEF(GET_INTO_INTERNAL_MEM_READ,     "real_client.cpp::get_into_internal",         "MemRead")
-PERF_KEY_DEF(GET_INTO_INTERNAL_DISK_READ,    "real_client.cpp::get_into_internal",         "DiskRead")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_QUERY,        "real_client.cpp::get_into_internal",         "Query")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_SELECT_REPLICA, "real_client.cpp::get_into_internal",       "SelectReplica")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_ALLOC_BUFFER, "real_client.cpp::get_into_internal",         "AllocBuffer")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_SSD_READ,     "real_client.cpp::get_into_internal",         "SSDRead")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_MEM_READ,     "real_client.cpp::get_into_internal",         "MemRead")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_DISK_READ,    "real_client.cpp::get_into_internal",         "DiskRead")
 
 // === batch_get_into_internal steps ===
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_QUERY,  "real_client.cpp::batch_get_into_internal",   "BatchQuery")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_SELECT_REPLICA, "real_client.cpp::batch_get_into_internal", "SelectReplica")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_ALLOC_BUFFER, "real_client.cpp::batch_get_into_internal", "AllocBuffer")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_DIRECT_READ, "real_client.cpp::batch_get_into_internal", "DirectRead")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_DISK_READ, "real_client.cpp::batch_get_into_internal", "DiskRead")
-PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_SSD_READ, "real_client.cpp::batch_get_into_internal", "SSDRead")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_QUERY,  "real_client.cpp::batch_get_into_internal",   "BatchQuery")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_SELECT_REPLICA, "real_client.cpp::batch_get_into_internal", "SelectReplica")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_ALLOC_BUFFER, "real_client.cpp::batch_get_into_internal", "AllocBuffer")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_DIRECT_READ, "real_client.cpp::batch_get_into_internal", "DirectRead")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_DISK_READ, "real_client.cpp::batch_get_into_internal", "DiskRead")
+// Unused: PERF_KEY_DEF(GET_BATCH_INTO_INTERNAL_SSD_READ, "real_client.cpp::batch_get_into_internal", "SSDRead")
 
 // === Client::Get (单key) ===
 PERF_KEY_DEF(GET_SINGLE_FULL,                "client_service.cpp::Get",                    "TransferGet")
@@ -51,9 +47,6 @@ PERF_KEY_DEF(GET_SINGLE_RELEASE_CACHE,       "client_service.cpp::Get",         
 PERF_KEY_DEF(GET_SINGLE_ASYNC_CACHE,         "client_service.cpp::Get",                    "AsyncCache")
 
 // === Client::Get 内 TransferData ===
-PERF_KEY_DEF(GET_SINGLE_TRANSFER_FULL,       "client_service.cpp::TransferData",           "TransferData[G]")
-PERF_KEY_DEF(GET_SINGLE_TRANSFER_SUBMIT,     "client_service.cpp::TransferData",           "Submit[G]")
-PERF_KEY_DEF(GET_SINGLE_TRANSFER_WAIT,       "client_service.cpp::TransferData",           "Wait[G]")
 
 // === Client::BatchGet (批量) ===
 PERF_KEY_DEF(GET_BATCH_FULL,                 "client_service.cpp::BatchGet",               "TransferBatchGet")
@@ -65,22 +58,19 @@ PERF_KEY_DEF(GET_BATCH_RELEASE_CACHE,        "client_service.cpp::BatchGet",    
 PERF_KEY_DEF(GET_BATCH_ASYNC_CACHE,          "client_service.cpp::BatchGet",               "AsyncCache")
 
 // === Python绑定层 ===
-PERF_KEY_DEF(PUT_STORE_PY_PUT,               "store_py.cpp::put",              "Put")
+// Unused: PERF_KEY_DEF(PUT_STORE_PY_PUT,               "store_py.cpp::put",              "Put")
 PERF_KEY_DEF(PUT_STORE_PY_PUT_BATCH,         "store_py.cpp::put_batch",        "PutBatch")
 
 // === RealClient核心逻辑层 ===
-PERF_KEY_DEF(PUT_INTERNAL_FULL,              "store_py.cpp::put",                          "PutBuffer")
-PERF_KEY_DEF(PUT_INTERNAL_ALLOC_BUFFER,      "real_client.cpp::put_internal",              "AllocBuffer")
-PERF_KEY_DEF(PUT_INTERNAL_MEM_COPY,          "real_client.cpp::put_internal",              "MemCopy")
-PERF_KEY_DEF(PUT_INTERNAL_SPLIT_SLICES,      "real_client.cpp::put_internal",              "SplitSlices")
+// Unused: PERF_KEY_DEF(PUT_INTERNAL_FULL,              "store_py.cpp::put",                          "PutBuffer")
 
 PERF_KEY_DEF(PUT_BATCH_INTERNAL_FULL,        "store_py.cpp::put_batch",                    "BatchPutBuffer")
-PERF_KEY_DEF(PUT_BATCH_INTERNAL_ALLOC_BUFFER,"real_client.cpp::put_batch_internal",        "AllocBuffer")
-PERF_KEY_DEF(PUT_BATCH_INTERNAL_MEM_COPY,    "real_client.cpp::put_batch_internal",        "MemCopy")
-PERF_KEY_DEF(PUT_BATCH_INTERNAL_SPLIT_SLICES,"real_client.cpp::put_batch_internal",        "SplitSlices")
+// Unused: PERF_KEY_DEF(PUT_BATCH_INTERNAL_ALLOC_BUFFER,"real_client.cpp::put_batch_internal",        "AllocBuffer")
+// Unused: PERF_KEY_DEF(PUT_BATCH_INTERNAL_MEM_COPY,    "real_client.cpp::put_batch_internal",        "MemCopy")
+// Unused: PERF_KEY_DEF(PUT_BATCH_INTERNAL_SPLIT_SLICES,"real_client.cpp::put_batch_internal",        "SplitSlices")
 
 // === RealClient::upsert_from (single key) ===
-PERF_KEY_DEF(UPSERT_FROM_INTERNAL,           "real_client.cpp::upsert_from",                "UpsertFromInternal")
+// Unused: PERF_KEY_DEF(UPSERT_FROM_INTERNAL,           "real_client.cpp::upsert_from",                "UpsertFromInternal")
 PERF_KEY_DEF(UPSERT_FROM_INTERNAL_QUERY,     "client_service.cpp::Upsert",                  "Query")
 
 // === Client::Put (单key) ===
@@ -92,9 +82,6 @@ PERF_KEY_DEF(PUT_SINGLE_PUT_END,             "client_service.cpp::Put",         
 PERF_KEY_DEF(PUT_SINGLE_PUT_REVOKE,          "client_service.cpp::Put",                    "PutRevoke")
 
 // === Client::Put 内 TransferData ===
-PERF_KEY_DEF(PUT_SINGLE_TRANSFER_FULL,       "client_service.cpp::TransferData",           "TransferData[W]")
-PERF_KEY_DEF(PUT_SINGLE_TRANSFER_SUBMIT,     "client_service.cpp::TransferData",           "Submit[W]")
-PERF_KEY_DEF(PUT_SINGLE_TRANSFER_WAIT,       "client_service.cpp::TransferData",           "Wait[W]")
 
 // === Client::BatchPut (批量) ===
 PERF_KEY_DEF(PUT_BATCH_FULL,                 "client_service.cpp::BatchPut",               "TransferBatchPut")
@@ -108,24 +95,24 @@ PERF_KEY_DEF(PUT_BATCH_PUT_REVOKE,           "client_service.cpp::FinalizeBatchP
 PERF_KEY_DEF(PUT_BATCH_COLLECT_RESULTS,      "client_service.cpp::BatchPut",               "CollectResults")
 
 // === batch_get_into_offload_object_internal 子步骤 (SSD read) ===
-PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC,            "real_client.cpp::batch_get_into_offload_object_internal",  "OffloadRpc")
-PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_POOL,       "real_client.cpp::ClientRequester::invoke_rpc",             "RpcPoolLookup")
-PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_CALL,       "real_client.cpp::ClientRequester::invoke_rpc",             "RpcCall")
-PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_RESULT_GET, "real_client.cpp::ClientRequester::invoke_rpc",             "RpcResultGet")
-PERF_KEY_DEF(GET_SSD_TRANSFER_DATA,          "real_client.cpp::batch_get_into_offload_object_internal",  "TransferData")
-PERF_KEY_DEF(GET_SSD_RELEASE_BUFFER,         "real_client.cpp::batch_get_into_offload_object_internal",  "ReleaseBuffer")
+// Unused: PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC,            "real_client.cpp::batch_get_into_offload_object_internal",  "OffloadRpc")
+// Unused: PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_POOL,       "real_client.cpp::ClientRequester::invoke_rpc",             "RpcPoolLookup")
+// Unused: PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_CALL,       "real_client.cpp::ClientRequester::invoke_rpc",             "RpcCall")
+// Unused: PERF_KEY_DEF(GET_SSD_OFFLOAD_RPC_RESULT_GET, "real_client.cpp::ClientRequester::invoke_rpc",             "RpcResultGet")
+// Unused: PERF_KEY_DEF(GET_SSD_TRANSFER_DATA,          "real_client.cpp::batch_get_into_offload_object_internal",  "TransferData")
+// Unused: PERF_KEY_DEF(GET_SSD_RELEASE_BUFFER,         "real_client.cpp::batch_get_into_offload_object_internal",  "ReleaseBuffer")
 
 // === Owner-side offload sub-steps (pull & push) ===
-PERF_KEY_DEF(GET_SSD_OWNER_READ,             "file_storage.cpp::BatchGet",                               "OwnerSsdRead")
-PERF_KEY_DEF(GET_SSD_OWNER_ALLOC,            "file_storage.cpp::BatchGet",                               "OwnerAllocBuffer")
-PERF_KEY_DEF(GET_SSD_OWNER_LOAD,             "file_storage.cpp::BatchGet",                               "OwnerDiskLoad")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_READ,             "file_storage.cpp::BatchGet",                               "OwnerSsdRead")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_ALLOC,            "file_storage.cpp::BatchGet",                               "OwnerAllocBuffer")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_LOAD,             "file_storage.cpp::BatchGet",                               "OwnerDiskLoad")
 PERF_KEY_DEF(GET_SSD_OWNER_LOAD_PLAN,        "storage_backend.cpp::BatchLoad",                           "OwnerLoadPlan")
-PERF_KEY_DEF(GET_SSD_OWNER_LOAD_URING,       "storage_backend.cpp::BatchLoad",                           "OwnerLoadUring")
-PERF_KEY_DEF(GET_SSD_OWNER_LOAD_POSIX,       "storage_backend.cpp::BatchLoad",                           "OwnerLoadPosix")
-PERF_KEY_DEF(GET_SSD_OWNER_PUSH_WRITE,       "real_client.cpp::batch_get_offload_object_push",           "OwnerPushWrite")
-PERF_KEY_DEF(GET_SSD_OWNER_RPC_QUEUE,        "real_client.cpp::batch_get_offload_object",                "OwnerRpcQueue")
-PERF_KEY_DEF(GET_SSD_OWNER_RPC_BATCH_GET,    "real_client.cpp::batch_get_offload_object",                "OwnerRpcBatchGet")
-PERF_KEY_DEF(GET_SSD_OWNER_RPC_RESUME,       "real_client.cpp::batch_get_offload_object",                "OwnerRpcResume")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_LOAD_URING,       "storage_backend.cpp::BatchLoad",                           "OwnerLoadUring")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_LOAD_POSIX,       "storage_backend.cpp::BatchLoad",                           "OwnerLoadPosix")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_PUSH_WRITE,       "real_client.cpp::batch_get_offload_object_push",           "OwnerPushWrite")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_RPC_QUEUE,        "real_client.cpp::batch_get_offload_object",                "OwnerRpcQueue")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_RPC_BATCH_GET,    "real_client.cpp::batch_get_offload_object",                "OwnerRpcBatchGet")
+// Unused: PERF_KEY_DEF(GET_SSD_OWNER_RPC_RESUME,       "real_client.cpp::batch_get_offload_object",                "OwnerRpcResume")
 PERF_KEY_DEF(GET_SSD_OWNER_RELEASE,          "file_storage.cpp::ReleaseBuffer",                          "OwnerReleaseBuffer")
 
 // === UB / URMA endpoint first connection path ===
@@ -171,17 +158,17 @@ PERF_KEY_DEF(MASTER_RPC_UNMOUNT_SEGMENT,  "rpc_service.cpp::UnmountSegment",    
 PERF_KEY_DEF(MASTER_RPC_COPY_START,       "rpc_service.cpp::CopyStart",          "CopyStart")
 PERF_KEY_DEF(MASTER_RPC_COPY_END,         "rpc_service.cpp::CopyEnd",            "CopyEnd")
 PERF_KEY_DEF(MASTER_RPC_COPY_REVOKE,      "rpc_service.cpp::CopyRevoke",         "CopyRevoke")
-PERF_KEY_DEF(MASTER_RPC_PING,             "rpc_service.cpp::Ping",               "Ping")
+// Unused: PERF_KEY_DEF(MASTER_RPC_PING,             "rpc_service.cpp::Ping",               "Ping")
 
 // --- RPC 内部子步骤 ---
-PERF_KEY_DEF(MASTER_PUT_ALLOCATE_MEM,     "master_service.cpp::AllocateAndInsertMetadata", "AllocateMemory")
-PERF_KEY_DEF(MASTER_PUT_ALLOCATE_NOF,     "master_service.cpp::AllocateAndInsertMetadata", "AllocateNoF")
-PERF_KEY_DEF(MASTER_PUT_SHARD_LOCK,       "master_service.cpp::PutStart",        "AcquireShardLock")
-PERF_KEY_DEF(MASTER_SNAPSHOT_LOCK,        "master_service.cpp::SnapshotThreadFunc", "AcquireSnapshotLock")
+// Unused: PERF_KEY_DEF(MASTER_PUT_ALLOCATE_MEM,     "master_service.cpp::AllocateAndInsertMetadata", "AllocateMemory")
+// Unused: PERF_KEY_DEF(MASTER_PUT_ALLOCATE_NOF,     "master_service.cpp::AllocateAndInsertMetadata", "AllocateNoF")
+// Unused: PERF_KEY_DEF(MASTER_PUT_SHARD_LOCK,       "master_service.cpp::PutStart",        "AcquireShardLock")
+// Unused: PERF_KEY_DEF(MASTER_SNAPSHOT_LOCK,        "master_service.cpp::SnapshotThreadFunc", "AcquireSnapshotLock")
 // Batch get 服务端归因：锁获取（snapshot_mutex_ 共享锁 + shard 读锁）vs
 // 副本构建（逐 key 元数据查找 + 响应组装）。对照 449µs avg / 24.6µs min。
-PERF_KEY_DEF(MASTER_GET_SHARD_LOCK,       "master_service.cpp::BatchGetReplicaListLocal", "AcquireShardLock")
-PERF_KEY_DEF(MASTER_GET_REPLICA_BUILD,    "master_service.cpp::BatchGetReplicaListLocal", "ReplicaBuild")
+// Unused: PERF_KEY_DEF(MASTER_GET_SHARD_LOCK,       "master_service.cpp::BatchGetReplicaListLocal", "AcquireShardLock")
+// Unused: PERF_KEY_DEF(MASTER_GET_REPLICA_BUILD,    "master_service.cpp::BatchGetReplicaListLocal", "ReplicaBuild")
 // 二轮归因（锁 74ns / 构建 2.5µs 已排除，剩余 ~415µs 在未覆盖段）：
 // GroupRoute:    group_routing_mutex_ 路由阶段整窗（16 key 的 MakeScopedKey
 //                字符串构造 + object_group_ids_ 哈希查找，每请求 1 tick）。
@@ -189,8 +176,8 @@ PERF_KEY_DEF(MASTER_GET_REPLICA_BUILD,    "master_service.cpp::BatchGetReplicaLi
 //                1 tick，930 特性访问模式统计的潜在重活）。
 // HandlerConvert: rpc 层响应转换+序列化整窗（16 个 GetReplicaListResponse →
 //                批量响应结构 + struct_pack，每请求 1 tick）。
-PERF_KEY_DEF(MASTER_GET_GROUP_ROUTE,      "master_service.cpp::BatchGetReplicaListLocal", "GroupRoute")
-PERF_KEY_DEF(MASTER_GET_IO_RECORD,        "master_service.cpp::BatchGetReplicaListLocal", "RecordAccess")
+// Unused: PERF_KEY_DEF(MASTER_GET_GROUP_ROUTE,      "master_service.cpp::BatchGetReplicaListLocal", "GroupRoute")
+// Unused: PERF_KEY_DEF(MASTER_GET_IO_RECORD,        "master_service.cpp::BatchGetReplicaListLocal", "RecordAccess")
 // io_pattern RecordAccess 内部锁分段（query 阻塞点归因）。
 // DroppedBefore/After 本征 ~100ns（仅读 dropped_ 计数）：avg 显著偏高 =
 //     collector mutex 被后台路径（GetSnapshot/FlushReports/MergeSnapshot）持有。
@@ -217,20 +204,20 @@ PERF_KEY_DEF(MASTER_IO_FEEDBACK_RECORD,  "runtime.cpp::RecordAccess", "IoFeedbac
 //             processing 三次哈希查找（构造函数无法拆分，比 batch 路径的
 //             ShardLock 多含 ~百 ns 级查找开销）。
 // ClientLock: client_mutex_ 共享锁单独计时（alive clients 复制前的排队）。
-PERF_KEY_DEF(MASTER_GET_LOCAL_TOTAL,       "master_service.cpp::GetReplicaListLocal", "GetLocalTotal")
-PERF_KEY_DEF(MASTER_GET_LOCAL_CORE,        "master_service.cpp::GetReplicaListLocal", "GetLocalCore")
-PERF_KEY_DEF(MASTER_GET_LOCAL_SNAP_LOCK,   "master_service.cpp::GetReplicaListLocal", "GetLocalSnapLock")
-PERF_KEY_DEF(MASTER_GET_LOCAL_SHARD_LOCK,  "master_service.cpp::GetReplicaListLocal", "GetLocalShardLock")
-PERF_KEY_DEF(MASTER_GET_LOCAL_CLIENT_LOCK, "master_service.cpp::GetReplicaListLocal", "GetLocalClientLock")
+// Unused: PERF_KEY_DEF(MASTER_GET_LOCAL_TOTAL,       "master_service.cpp::GetReplicaListLocal", "GetLocalTotal")
+// Unused: PERF_KEY_DEF(MASTER_GET_LOCAL_CORE,        "master_service.cpp::GetReplicaListLocal", "GetLocalCore")
+// Unused: PERF_KEY_DEF(MASTER_GET_LOCAL_SNAP_LOCK,   "master_service.cpp::GetReplicaListLocal", "GetLocalSnapLock")
+// Unused: PERF_KEY_DEF(MASTER_GET_LOCAL_SHARD_LOCK,  "master_service.cpp::GetReplicaListLocal", "GetLocalShardLock")
+// Unused: PERF_KEY_DEF(MASTER_GET_LOCAL_CLIENT_LOCK, "master_service.cpp::GetReplicaListLocal", "GetLocalClientLock")
 PERF_KEY_DEF(MASTER_RPC_RESP_CONVERT,     "rpc_service.cpp::BatchGetReplicaList", "HandlerConvert")
 
 // --- 后台线程 ---
-PERF_KEY_DEF(MASTER_BG_BATCH_EVICT,       "master_service.cpp::BatchEvict",          "BatchEvict")
+// Unused: PERF_KEY_DEF(MASTER_BG_BATCH_EVICT,       "master_service.cpp::BatchEvict",          "BatchEvict")
 PERF_KEY_DEF(MASTER_BG_NOF_BATCH_EVICT,   "master_service.cpp::NoFBatchEvict",       "NoFBatchEvict")
 PERF_KEY_DEF(MASTER_BG_DISCARD_EXPIRED,   "master_service.cpp::EvictionThreadFunc",  "DiscardExpired")
-PERF_KEY_DEF(MASTER_BG_SNAPSHOT_PERSIST,  "master_service.cpp::SnapshotThreadFunc",  "SnapshotPersist")
-PERF_KEY_DEF(MASTER_BG_CLIENT_MONITOR,    "master_service.cpp::ClientMonitorFunc",   "ClientMonitorScan")
-PERF_KEY_DEF(MASTER_BG_CLIENT_UNMOUNT,    "master_service.cpp::ClientMonitorFunc",   "ExpiredClientUnmount")
+// Unused: PERF_KEY_DEF(MASTER_BG_SNAPSHOT_PERSIST,  "master_service.cpp::SnapshotThreadFunc",  "SnapshotPersist")
+// Unused: PERF_KEY_DEF(MASTER_BG_CLIENT_MONITOR,    "master_service.cpp::ClientMonitorFunc",   "ClientMonitorScan")
+// Unused: PERF_KEY_DEF(MASTER_BG_CLIENT_UNMOUNT,    "master_service.cpp::ClientMonitorFunc",   "ExpiredClientUnmount")
 
 // ============================================================
 // === vLLM MooncakeStoreConnector 路径打点（vllm 0.26.1rc0）===
@@ -242,27 +229,27 @@ PERF_KEY_DEF(STORE_PY_SETUP,                    "store_py.cpp::setup",          
 PERF_KEY_DEF(STORE_PY_REGISTER_BUFFER,          "store_py.cpp::register_buffer",             "RegisterBuffer")
 PERF_KEY_DEF(STORE_PY_BATCH_PUT_MULTI,          "store_py.cpp::batch_put_from_multi_buffers","BatchPutMultiBuf")
 PERF_KEY_DEF(STORE_PY_BATCH_GET_INTO_MULTI,     "store_py.cpp::batch_get_into_multi_buffers","BatchGetIntoMultiBuf")
-PERF_KEY_DEF(STORE_PY_BATCH_IS_EXIST,           "store_py.cpp::batch_is_exist",              "BatchIsExist")
+// Unused: PERF_KEY_DEF(STORE_PY_BATCH_IS_EXIST,           "store_py.cpp::batch_is_exist",              "BatchIsExist")
 PERF_KEY_DEF(STORE_PY_BATCH_GET_REPLICA_DESC,   "store_py.cpp::batch_get_replica_desc",      "BatchGetReplicaDesc")
 PERF_KEY_DEF(STORE_PY_REMOVE_ALL,               "store_py.cpp::remove_all",                  "RemoveAll")
-PERF_KEY_DEF(STORE_PY_CLOSE,                    "store_py.cpp::close",                       "Close")
+// Unused: PERF_KEY_DEF(STORE_PY_CLOSE,                    "store_py.cpp::close",                       "Close")
 
 // === RealClient 核心逻辑层（下沉路径，T1-T8）===
-PERF_KEY_DEF(RC_SETUP_REAL,                     "real_client.cpp::setup_real",               "SetupReal")
-PERF_KEY_DEF(RC_SETUP_INTERNAL,                 "real_client.cpp::setup_internal",            "SetupInternal")
-PERF_KEY_DEF(RC_TEARDOWN_ALL,                   "real_client.cpp::tearDownAll",              "TeardownAll")
-PERF_KEY_DEF(RC_TEARDOWN_ALL_INTERNAL,          "real_client.cpp::tearDownAll_internal",    "TeardownAllInternal")
-PERF_KEY_DEF(RC_REMOVE_ALL,                     "real_client.cpp::removeAll",                "RemoveAll")
-PERF_KEY_DEF(RC_REMOVE_ALL_INTERNAL,            "real_client.cpp::removeAll_internal",       "RemoveAllInternal")
-PERF_KEY_DEF(RC_BATCH_IS_EXIST,                 "real_client.cpp::batchIsExist",             "BatchIsExist")
-PERF_KEY_DEF(RC_BATCH_IS_EXIST_INTERNAL,        "real_client.cpp::batchIsExist_internal",    "BatchIsExistInternal")
-PERF_KEY_DEF(RC_REGISTER_BUFFER,                "real_client.cpp::register_buffer",          "RegisterBuffer")
-PERF_KEY_DEF(RC_REGISTER_BUFFER_INTERNAL,       "real_client.cpp::register_buffer_internal","RegisterBufferInternal")
-PERF_KEY_DEF(RC_BATCH_PUT_MULTI,                "real_client.cpp::batch_put_from_multi_buffers",        "BatchPutMultiBuf")
-PERF_KEY_DEF(RC_BATCH_PUT_MULTI_INTERNAL,       "real_client.cpp::batch_put_from_multi_buffers_internal","BatchPutMultiBufInternal")
-PERF_KEY_DEF(RC_BATCH_GET_INTO_MULTI,           "real_client.cpp::batch_get_into_multi_buffers",        "BatchGetIntoMultiBuf")
-PERF_KEY_DEF(RC_BATCH_GET_INTO_MULTI_INTERNAL,  "real_client.cpp::batch_get_into_multi_buffers_internal","BatchGetIntoMultiBufInternal")
-PERF_KEY_DEF(RC_BATCH_GET_REPLICA_DESC,         "real_client.cpp::batch_get_replica_desc",   "BatchGetReplicaDesc")
+// Unused: PERF_KEY_DEF(RC_SETUP_REAL,                     "real_client.cpp::setup_real",               "SetupReal")
+// Unused: PERF_KEY_DEF(RC_SETUP_INTERNAL,                 "real_client.cpp::setup_internal",            "SetupInternal")
+// Unused: PERF_KEY_DEF(RC_TEARDOWN_ALL,                   "real_client.cpp::tearDownAll",              "TeardownAll")
+// Unused: PERF_KEY_DEF(RC_TEARDOWN_ALL_INTERNAL,          "real_client.cpp::tearDownAll_internal",    "TeardownAllInternal")
+// Unused: PERF_KEY_DEF(RC_REMOVE_ALL,                     "real_client.cpp::removeAll",                "RemoveAll")
+// Unused: PERF_KEY_DEF(RC_REMOVE_ALL_INTERNAL,            "real_client.cpp::removeAll_internal",       "RemoveAllInternal")
+// Unused: PERF_KEY_DEF(RC_BATCH_IS_EXIST,                 "real_client.cpp::batchIsExist",             "BatchIsExist")
+// Unused: PERF_KEY_DEF(RC_BATCH_IS_EXIST_INTERNAL,        "real_client.cpp::batchIsExist_internal",    "BatchIsExistInternal")
+// Unused: PERF_KEY_DEF(RC_REGISTER_BUFFER,                "real_client.cpp::register_buffer",          "RegisterBuffer")
+// Unused: PERF_KEY_DEF(RC_REGISTER_BUFFER_INTERNAL,       "real_client.cpp::register_buffer_internal","RegisterBufferInternal")
+// Unused: PERF_KEY_DEF(RC_BATCH_PUT_MULTI,                "real_client.cpp::batch_put_from_multi_buffers",        "BatchPutMultiBuf")
+// Unused: PERF_KEY_DEF(RC_BATCH_PUT_MULTI_INTERNAL,       "real_client.cpp::batch_put_from_multi_buffers_internal","BatchPutMultiBufInternal")
+// Unused: PERF_KEY_DEF(RC_BATCH_GET_INTO_MULTI,           "real_client.cpp::batch_get_into_multi_buffers",        "BatchGetIntoMultiBuf")
+// Unused: PERF_KEY_DEF(RC_BATCH_GET_INTO_MULTI_INTERNAL,  "real_client.cpp::batch_get_into_multi_buffers_internal","BatchGetIntoMultiBufInternal")
+// Unused: PERF_KEY_DEF(RC_BATCH_GET_REPLICA_DESC,         "real_client.cpp::batch_get_replica_desc",   "BatchGetReplicaDesc")
 
 // === Client 服务层（vllm 路径下沉，部分已有打点）===
 PERF_KEY_DEF(CLIENT_BATCH_QUERY,                "client_service.cpp::BatchQuery",            "BatchQuery")
@@ -292,9 +279,9 @@ PERF_KEY_DEF(CVM_ROUTE_BACKOFF,       "master_client.cpp::InvokeRoutedWithSlotRe
 // === Get 读特有异步尾部 ===
 // SsdLeaseExpired: owner 端 pinned buffer 租约超时（OBJECT_HAS_LEASE）计数信号，
 // 发生率 = badCount / GET_SSD_OFFLOAD_RPC tickCount
-PERF_KEY_DEF(GET_SSD_LEASE_EXPIRED,   "real_client.cpp::batch_get_into_offload_object_internal", "SsdLeaseExpired")
+// Unused: PERF_KEY_DEF(GET_SSD_LEASE_EXPIRED,   "real_client.cpp::batch_get_into_offload_object_internal", "SsdLeaseExpired")
 // PromotionEnqueue: 读命中仅 LOCAL_DISK 副本时的 promotion 异步入队（master 侧）
-PERF_KEY_DEF(GET_PROMOTION_ENQUEUE,   "master_service.cpp::TryPushPromotionQueue", "PromotionEnqueue")
+// Unused: PERF_KEY_DEF(GET_PROMOTION_ENQUEUE,   "master_service.cpp::TryPushPromotionQueue", "PromotionEnqueue")
 // === vsegment 读链路（Hard C inline-layout 路径） ===
 // LayoutBuild: Master 在原 Query RPC 内从 cache/view 构造响应 layout 表。
 // LayoutCopy:  客户端复制或合并响应 layout 表并挂入 QueryResult。
@@ -313,23 +300,21 @@ PERF_KEY_DEF(QUERY_RPC_TOTAL,     "master_client.cpp::Query",  "QueryRpcTotal")
 
 // === Replica-specific single-read points ===
 // Appended to preserve the numeric identity of all pre-existing PerfKeys.
-PERF_KEY_DEF(GET_INTERNAL_NOF_READ,       "real_client.cpp::get_buffer_internal", "NoFRead")
-PERF_KEY_DEF(GET_INTERNAL_VSEG_READ,      "real_client.cpp::get_buffer_internal", "VSegRead")
-PERF_KEY_DEF(GET_INTO_INTERNAL_NOF_READ,  "real_client.cpp::get_into_internal",   "NoFRead")
-PERF_KEY_DEF(GET_INTO_INTERNAL_VSEG_READ, "real_client.cpp::get_into_internal",   "VSegRead")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_NOF_READ,  "real_client.cpp::get_into_internal",   "NoFRead")
+// Unused: PERF_KEY_DEF(GET_INTO_INTERNAL_VSEG_READ, "real_client.cpp::get_into_internal",   "VSegRead")
 
 // === VSegment write breakdown ===
 // Appended to preserve the numeric identity of all pre-existing PerfKeys.
 PERF_KEY_DEF(VSEGMENT_WRITE_PLAN,         "client_service.cpp::vsegment_write", "VSegWritePlan")
 PERF_KEY_DEF(VSEGMENT_WRITE_SUBMIT,       "client_service.cpp::vsegment_write", "VSegWriteSubmit")
 PERF_KEY_DEF(VSEGMENT_WRITE_WAIT,         "client_service.cpp::vsegment_write", "VSegWriteWait")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_RESERVE,  "master_service.cpp::TryVSegmentPutStart", "VSegReserve")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_METADATA, "master_service.cpp::TryVSegmentPutStart", "VSegStartMetadata")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_LAYOUT,   "master_service.cpp::TryVSegmentPutStart", "VSegStartLayout")
-PERF_KEY_DEF(MASTER_VSEG_PUT_END_COMMIT,     "master_service.cpp::PutEndInternal",       "VSegCommit")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_RESERVE,  "master_service.cpp::TryVSegmentPutStart", "VSegReserve")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_METADATA, "master_service.cpp::TryVSegmentPutStart", "VSegStartMetadata")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_LAYOUT,   "master_service.cpp::TryVSegmentPutStart", "VSegStartLayout")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_END_COMMIT,     "master_service.cpp::PutEndInternal",       "VSegCommit")
 PERF_KEY_DEF(MASTER_PUT_END_SHARD_LOCK_WAIT, "master_service.cpp::PutEndInternal",       "PutEndShardLockWait")
 PERF_KEY_DEF(MASTER_PUT_END_SHARD_LOCK_HOLD, "master_service.cpp::PutEndInternal",       "PutEndShardLockHold")
-PERF_KEY_DEF(MASTER_PUT_END_METADATA,        "master_service.cpp::PutEndInternal",       "PutEndMetadata")
+// Unused: PERF_KEY_DEF(MASTER_PUT_END_METADATA,        "master_service.cpp::PutEndInternal",       "PutEndMetadata")
 PERF_KEY_DEF(MASTER_PUT_END_OBJECT_OPLOG,    "master_service.cpp::PutEndInternal",       "PutEndObjectOpLog")
 PERF_KEY_DEF(VSEGMENT_STATE_SNAPSHOT,        "vsegment_manager.cpp::PersistDeferredLocked", "VSegStateSnapshot")
 PERF_KEY_DEF(VSEGMENT_STATE_DELTA,           "vsegment_ha.cpp::CommitDeferred",              "VSegStateDelta")
@@ -339,10 +324,137 @@ PERF_KEY_DEF(VSEGMENT_STATE_DURABLE_WAIT,    "vsegment_ha.cpp::WaitDurable",    
 
 // === VSegment PutStart metadata fine-grained breakdown ===
 // Keep these appended so every pre-existing PerfKey retains its numeric ID.
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_SNAPSHOT_LOCK_WAIT, "master_service.cpp::TryVSegmentPutStart", "VSegSnapshotLockWait")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_QUOTA_RESERVE,      "master_service.cpp::TryVSegmentPutStart", "VSegQuotaReserve")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_DESCRIPTOR_BUILD,   "master_service.cpp::TryVSegmentPutStart", "VSegDescriptorBuild")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_SHARD_LOCK_WAIT,    "master_service.cpp::TryVSegmentPutStart", "VSegShardLockWait")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_METADATA_MUTATION,  "master_service.cpp::TryVSegmentPutStart", "VSegMetadataMutation")
-PERF_KEY_DEF(MASTER_VSEG_PUT_START_ROLLBACK,           "master_service.cpp::TryVSegmentPutStart", "VSegRollback")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_SNAPSHOT_LOCK_WAIT, "master_service.cpp::TryVSegmentPutStart", "VSegSnapshotLockWait")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_QUOTA_RESERVE,      "master_service.cpp::TryVSegmentPutStart", "VSegQuotaReserve")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_DESCRIPTOR_BUILD,   "master_service.cpp::TryVSegmentPutStart", "VSegDescriptorBuild")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_SHARD_LOCK_WAIT,    "master_service.cpp::TryVSegmentPutStart", "VSegShardLockWait")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_METADATA_MUTATION,  "master_service.cpp::TryVSegmentPutStart", "VSegMetadataMutation")
+// Unused: PERF_KEY_DEF(MASTER_VSEG_PUT_START_ROLLBACK,           "master_service.cpp::TryVSegmentPutStart", "VSegRollback")
 PERF_KEY_DEF(UB_SEGMENT_IMPORT,              "urma_endpoint.cpp::retrieveRemoteSeg",                    "ImportSeg")
+
+PERF_KEY_DEF(SD_UPSERT_FROM, "real_client.cpp::UpsertFrom", "UpsertFrom")
+PERF_KEY_DEF(SD_GET_BUFFER, "real_client.cpp::GetBuffer", "GetBuffer")
+PERF_KEY_DEF(SD_TRANSFER_SUBMIT, "transfer_task.cpp::SubmitTransfer", "SubmitTransfer")
+PERF_KEY_DEF(SD_TRANSFER_WAIT, "transfer_task.cpp::WaitCompletion", "WaitCompletion")
+PERF_KEY_DEF(SD_BATCH_RELEASE, "transfer_task.cpp::ReleaseBatch", "ReleaseBatch")
+PERF_KEY_DEF(SD_RPC_GET, "master_client.cpp::GetReplicaList", "GetReplicaList")
+PERF_KEY_DEF(SD_RPC_UPSERT_START, "master_client.cpp::UpsertStart", "UpsertStart")
+PERF_KEY_DEF(SD_RPC_UPSERT_END, "master_client.cpp::UpsertEnd", "UpsertEnd")
+PERF_KEY_DEF(SD_RPC_UPSERT_REVOKE, "master_client.cpp::UpsertRevoke", "UpsertRevoke")
+PERF_KEY_DEF(SD_TENT_ROUTE, "workers.cpp::BuildRoute", "BuildRoute")
+PERF_KEY_DEF(SD_TENT_SELECT, "workers.cpp::SelectPath", "SelectPath")
+PERF_KEY_DEF(SD_TENT_RELEASE, "workers.cpp::ReleaseInflight", "ReleaseInflight")
+PERF_KEY_DEF(SD_TENT_POLL, "urma_adapter.cpp::Poll", "Poll")
+PERF_KEY_DEF(SD_TENT_SUBMIT, "ub_transport.cpp::SubmitTasks", "SubmitTasks")
+PERF_KEY_DEF(SD_PATH_GET_BUFFER_READ_SLICES_AND_REPLICA, "real_client.cpp::get_buffer_internal", "SlicesAndReplica")
+PERF_KEY_DEF(SD_PATH_GET_BUFFER_READ_CLIENT_GET, "real_client.cpp::get_buffer_internal", "ClientGet")
+PERF_KEY_DEF(SD_PATH_GET_BUFFER_READ_GET_BREAKDOWN_LOG, "real_client.cpp::get_buffer_internal", "GetBreakdownLog")
+PERF_KEY_DEF(SD_PATH_GET_BUFFER_READ_TAIL, "real_client.cpp::get_buffer_internal", "tail")
+PERF_KEY_DEF(SD_PATH_GET_BUFFER_READ_TOTAL, "real_client.cpp::get_buffer_internal", "total")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_SELECT_REPLICA, "client_service.cpp::Get", "SelectReplica")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_CACHE_AND_VALIDATE, "client_service.cpp::Get", "CacheAndValidate")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_TRANSFER_READ, "client_service.cpp::Get", "TransferRead")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_RELEASE_CACHE_AND_METRICS, "client_service.cpp::Get", "ReleaseCacheAndMetrics")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_CHECKSUM, "client_service.cpp::Get", "checksum")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_TAIL, "client_service.cpp::Get", "tail")
+PERF_KEY_DEF(SD_PATH_CLIENT_GET_TOTAL, "client_service.cpp::Get", "total")
+PERF_KEY_DEF(SD_PATH_CLIENT_TRANSFER_DATA_PLAN_AND_SUBMIT, "client_service.cpp::TransferData", "PlanAndSubmit")
+PERF_KEY_DEF(SD_PATH_CLIENT_TRANSFER_DATA_FUTURE_GET, "client_service.cpp::TransferData", "FutureGet")
+PERF_KEY_DEF(SD_PATH_CLIENT_TRANSFER_DATA_DIAGNOSTICS_AND_FINISH, "client_service.cpp::TransferData", "DiagnosticsAndFinish")
+PERF_KEY_DEF(SD_PATH_CLIENT_TRANSFER_DATA_TAIL, "client_service.cpp::TransferData", "tail")
+PERF_KEY_DEF(SD_PATH_CLIENT_TRANSFER_DATA_TOTAL, "client_service.cpp::TransferData", "total")
+PERF_KEY_DEF(SD_TENT_TASK, "ub_transport.cpp::submitTransferTasks", "TaskTotal")
+PERF_KEY_DEF(SD_TENT_QUEUE, "workers.cpp::processPending", "Queue")
+PERF_KEY_DEF(SD_TENT_PREPARE, "workers.cpp::processPending", "Prepare")
+PERF_KEY_DEF(SD_TENT_METADATA, "workers.cpp::processPending", "Metadata")
+PERF_KEY_DEF(SD_TENT_DECODE, "workers.cpp::processPending", "Decode")
+PERF_KEY_DEF(SD_TENT_FINDBUFFER, "workers.cpp::processPending", "FindBuffer")
+PERF_KEY_DEF(SD_TENT_SEGMENTCACHE, "workers.cpp::processPending", "SegmentCache")
+PERF_KEY_DEF(SD_TENT_REMOTEORDER, "workers.cpp::processPending", "RemoteOrder")
+PERF_KEY_DEF(SD_TENT_LOCALLOCATION, "workers.cpp::processPending", "LocalLocation")
+PERF_KEY_DEF(SD_TENT_SEGMENTS, "workers.cpp::processPending", "Segments")
+PERF_KEY_DEF(SD_TENT_COMMIT, "workers.cpp::processPending", "Commit")
+PERF_KEY_DEF(SD_TENT_POST, "workers.cpp::processPending", "Post")
+PERF_KEY_DEF(SD_TENT_DEVICE, "workers.cpp::processPending", "Device")
+PERF_KEY_DEF(SD_TENT_CQWAIT, "workers.cpp::handleCompletion", "CqWait")
+PERF_KEY_DEF(SD_TENT_CQINFLIGHT, "workers.cpp::handleCompletion", "CqInflight")
+PERF_KEY_DEF(SD_TENT_CQRELEASE, "workers.cpp::handleCompletion", "CqRelease")
+PERF_KEY_DEF(SD_TENT_CQRAIL, "workers.cpp::handleCompletion", "CqRail")
+PERF_KEY_DEF(SD_TENT_CQRESOLVE, "workers.cpp::handleCompletion", "CqResolve")
+PERF_KEY_DEF(SD_TE_OPEN_SEGMENT_US, "transfer_task.cpp::submitTransfer", "OpenSegment")
+PERF_KEY_DEF(SD_TE_PREPARE_REQUESTS_US, "transfer_task.cpp::submitTransfer", "PrepareRequests")
+PERF_KEY_DEF(SD_TE_ALLOC_BATCH_US, "transfer_task.cpp::submitTransfer", "AllocBatch")
+PERF_KEY_DEF(SD_TE_BUILD_REQUESTS_US, "transfer_task.cpp::submitTransfer", "BuildRequests")
+PERF_KEY_DEF(SD_TE_ENGINE_SUBMIT_US, "transfer_task.cpp::submitTransfer", "EngineSubmit")
+PERF_KEY_DEF(SD_TE_STATE_CREATE_US, "transfer_task.cpp::submitTransfer", "StateCreate")
+PERF_KEY_DEF(SD_TE_WAIT_DELAY, "transfer_task.cpp::wait", "WaitStartDelay")
+PERF_KEY_DEF(SD_TE_WAIT, "transfer_task.cpp::wait", "WaitObserved")
+PERF_KEY_DEF(SD_TE_TOTAL, "transfer_task.cpp::transfer", "TransferTotal")
+PERF_KEY_DEF(SD_UPSERT_START, "client_service.cpp::Upsert", "UpsertStart")
+PERF_KEY_DEF(SD_VSEG_PLAN, "client_service.cpp::TransferData", "VSegPlan")
+PERF_KEY_DEF(SD_VSEG_SUBMIT, "client_service.cpp::TransferData", "VSegSubmit")
+
+PERF_KEY_DEF(SD_READ_BEFORE, "real_client.cpp::get_buffer_internal", "ReadBefore")
+PERF_KEY_DEF(SD_READ_TRANSFER, "real_client.cpp::get_buffer_internal", "ReadTransfer")
+PERF_KEY_DEF(SD_READ_AFTER, "real_client.cpp::get_buffer_internal", "ReadAfter")
+PERF_KEY_DEF(SD_CLASSIC_TASK, "ub_transport.cpp::submitTransferTask", "TaskTotal")
+PERF_KEY_DEF(SD_CLASSIC_DEVICE, "urma_endpoint.cpp::poll", "Device")
+PERF_KEY_DEF(SD_CLASSIC_POST, "urma_endpoint.cpp::submitPostSend", "Post")
+PERF_KEY_DEF(SD_TENT_SUBMITBUILD, "workers.cpp::submitBatch", "SubmitBuild")
+PERF_KEY_DEF(SD_TENT_SUBMITLOCKWAIT, "workers.cpp::submitBatch", "SubmitLockWait")
+PERF_KEY_DEF(SD_TENT_ENQUEUE, "workers.cpp::submitBatch", "Enqueue")
+PERF_KEY_DEF(SD_TENT_RELEASEENDPOINT, "workers.cpp::releaseInflight", "ReleaseEndpoint")
+PERF_KEY_DEF(SD_TENT_RELEASEQUOTA, "workers.cpp::releaseInflight", "ReleaseQuota")
+PERF_KEY_DEF(SD_TENT_RELEASENOTIFY, "workers.cpp::releaseInflight", "ReleaseNotify")
+PERF_KEY_DEF(SD_UPSERT_CHECKSUM, "client_service.cpp::Upsert", "Checksum")
+PERF_KEY_DEF(SD_UPSERT_PREPARE, "client_service.cpp::Upsert", "Prepare")
+PERF_KEY_DEF(SD_UPSERT_TRANSFER, "client_service.cpp::Upsert", "Transfer")
+PERF_KEY_DEF(SD_UPSERT_FINALIZE, "client_service.cpp::Upsert", "Finalize")
+PERF_KEY_DEF(SD_UPSERT_INVALIDATE, "client_service.cpp::Upsert", "Invalidate")
+PERF_KEY_DEF(SD_UPSERT_TOTAL, "client_service.cpp::Upsert", "Total")
+
+PERF_KEY_DEF(SD_TRANSFER_PRETASK, "transfer_task.cpp::transfer", "PreTask")
+PERF_KEY_DEF(SD_TRANSFER_PUBLISH, "transfer_task.cpp::transfer", "PublishObserve")
+PERF_KEY_DEF(SD_TRANSFER_FREE, "transfer_task.cpp::release", "FreeBatch")
+PERF_KEY_DEF(SD_TENT_BUILD, "ub_transport.cpp::submitTransferTasks", "Build")
+PERF_KEY_DEF(SD_TENT_FINALIZE, "ub_transport.cpp::submitTransferTasks", "Finalize")
+PERF_KEY_DEF(SD_RPC_POOL_CALL, "master_client.cpp::invoke_rpc", "PoolCall")
+PERF_KEY_DEF(SD_RPC_ROUTED, "master_client.cpp::invoke_rpc", "RoutedCall")
+
+PERF_KEY_DEF(SD_READ_QUERY, "real_client.cpp::get_buffer_internal", "Query")
+PERF_KEY_DEF(SD_READ_SELECT, "real_client.cpp::get_buffer_internal", "Select")
+PERF_KEY_DEF(SD_READ_ALLOC, "real_client.cpp::get_buffer_internal", "Alloc")
+PERF_KEY_DEF(SD_TRANSFER_RETURN, "transfer_task.cpp::wait", "ObservedToReturn")
+PERF_KEY_DEF(SD_TRANSFER_LOG, "transfer_task.cpp::wait", "CompletionLog")
+
+PERF_KEY_DEF(SD_TENT_LIFECYCLE_WAIT, "ub_transport.cpp::submitTransferTasks", "LifecycleLockWait")
+PERF_KEY_DEF(SD_TENT_SUBMIT_PREPARE, "ub_transport.cpp::submitTransferTasks", "Prepare")
+PERF_KEY_DEF(SD_TENT_SUBMIT_COMMIT, "ub_transport.cpp::submitTransferTasks", "Commit")
+
+PERF_KEY_DEF(SD_CLASSIC_CQH, "urma_endpoint.cpp::poll", "CompletionHandle")
+
+PERF_KEY_DEF(SD_RPC_ACQUIRE_SEND, "master_client.cpp::invoke_rpc", "AcquireSubmit")
+PERF_KEY_DEF(SD_RPC_RESPONSE_WAIT, "master_client.cpp::invoke_rpc", "ResponseWait")
+PERF_KEY_DEF(SD_RPC_DECODE, "master_client.cpp::invoke_rpc", "ResultDecode")
+PERF_KEY_DEF(SD_RPC_POOL_LOOKUP, "master_client.cpp::invoke_rpc", "PoolLookup")
+
+PERF_KEY_DEF(SD_TENT_CQH, "workers.cpp::handleCompletion", "CompletionHandle")
+
+// Re-enabled Store breakdown instrumentation. Append to preserve existing key IDs.
+PERF_KEY_DEF(GET_INTERNAL_QUERY,             "real_client.cpp::get_buffer_internal",       "Query")
+PERF_KEY_DEF(GET_INTERNAL_SELECT_REPLICA,    "real_client.cpp::get_buffer_internal",       "SelectReplica")
+PERF_KEY_DEF(GET_INTERNAL_ALLOC_BUFFER,      "real_client.cpp::get_buffer_internal",       "AllocBuffer")
+PERF_KEY_DEF(GET_INTERNAL_SSD_READ,          "real_client.cpp::get_buffer_internal",       "SSDRead")
+PERF_KEY_DEF(GET_INTERNAL_MEM_READ,          "real_client.cpp::get_buffer_internal",       "MemRead")
+PERF_KEY_DEF(GET_INTERNAL_DISK_READ,         "real_client.cpp::get_buffer_internal",       "DiskRead")
+PERF_KEY_DEF(GET_SINGLE_TRANSFER_FULL,       "client_service.cpp::TransferData",           "TransferData[G]")
+PERF_KEY_DEF(GET_SINGLE_TRANSFER_SUBMIT,     "client_service.cpp::TransferData",           "Submit[G]")
+PERF_KEY_DEF(GET_SINGLE_TRANSFER_WAIT,       "client_service.cpp::TransferData",           "Wait[G]")
+PERF_KEY_DEF(PUT_INTERNAL_ALLOC_BUFFER,      "real_client.cpp::put_internal",              "AllocBuffer")
+PERF_KEY_DEF(PUT_INTERNAL_MEM_COPY,          "real_client.cpp::put_internal",              "MemCopy")
+PERF_KEY_DEF(PUT_INTERNAL_SPLIT_SLICES,      "real_client.cpp::put_internal",              "SplitSlices")
+PERF_KEY_DEF(PUT_SINGLE_TRANSFER_FULL,       "client_service.cpp::TransferData",           "TransferData[W]")
+PERF_KEY_DEF(PUT_SINGLE_TRANSFER_SUBMIT,     "client_service.cpp::TransferData",           "Submit[W]")
+PERF_KEY_DEF(PUT_SINGLE_TRANSFER_WAIT,       "client_service.cpp::TransferData",           "Wait[W]")
+PERF_KEY_DEF(GET_INTERNAL_NOF_READ,       "real_client.cpp::get_buffer_internal", "NoFRead")
+PERF_KEY_DEF(GET_INTERNAL_VSEG_READ,      "real_client.cpp::get_buffer_internal", "VSegRead")
