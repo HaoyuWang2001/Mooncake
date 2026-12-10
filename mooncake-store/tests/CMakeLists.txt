@@ -378,6 +378,18 @@ if(USE_TENT)
            COMMAND standalone_client_test --gtest_filter=MetadataModes/*)
   set_tests_properties(standalone_client_tent_test
                        PROPERTIES ENVIRONMENT "MC_USE_TENT=1;MC_FORCE_TCP=1")
+  # Setup-time failure reporting under TENT: a malformed MC_TENT_CONF and an
+  # unreachable master must both fail fast, and today both surface as
+  # INTERNAL_ERROR (see the test comments for why that is recorded as a gap).
+  add_test(
+    NAME client_init_failure_tent_test
+    COMMAND
+      standalone_client_test
+      "--gtest_filter=StandaloneClientTest.MalformedTentConfFailsSetupWithoutHanging:StandaloneClientTest.UnreachableMasterAlsoReportsInternalError"
+  )
+  set_tests_properties(client_init_failure_tent_test
+                       PROPERTIES ENVIRONMENT "MC_USE_TENT=1;MC_FORCE_TCP=1"
+                                  TIMEOUT 120)
 endif()
 # Store over TENT UB without hardware: the test-only loopback URMA adapter
 # (USE_UB_MOCK=ON) carries data in-process, and every other data transport is

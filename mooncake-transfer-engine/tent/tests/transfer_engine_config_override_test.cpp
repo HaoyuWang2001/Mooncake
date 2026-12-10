@@ -756,6 +756,53 @@ TEST(TransferEngineConfigOverrideTest,
     }
 }
 
+// Pins current behaviour: the constructor's capture/restore whitelist does not
+// include transports/ub/*, so a caller that pre-sets a UB leaf in a shared
+// Config sees it silently replaced by MC_TENT_CONF. This is a known DFX gap
+// (asymmetric with transports/ascend_direct/*, which is preserved); the test
+// documents the status quo until the alignment work changes it deliberately.
+TEST(TransferEngineConfigOverrideTest,
+     CallerPresetUbTransportLeafIsOverwrittenByMcTentConf) {
+    TempConfigFile conf_file(R"({
+        "metadata_type": "p2p",
+        "metadata_servers": "127.0.0.1:2379",
+        "rpc_server_hostname": "256.256.256.256",
+        "transports": {
+            "ub": {
+                "enable": false,
+                "bonding_level": "PORT"
+            }
+        }
+    })");
+    EnvVarGuard guard("MC_TENT_CONF", conf_file.path());
+
+    auto config = std::make_shared<Config>();
+    config->set("transports/ub/enable", false);
+    config->set("transports/ub/bonding_level", "IODIE");
+    config->set("local_segment_name", "store-segment-D");
+
+    TransferEngineImpl engine(config);
+
+    // The caller's IODIE does not survive; MC_TENT_CONF's PORT wins.
+    EXPECT_EQ(config->get("transports/ub/bonding_level", ""), "PORT");
+    EXPECT_EQ(config->get("local_segment_name", ""), "store-segment-D");
+}
+
+TEST(TransferEngineConfigOverrideTest,
+     InvalidClassicUrmaBondingEnvWithoutPresetLeavesKeysUnset) {
+    // Fail-open baseline: an unrecognised value is logged and dropped, so the
+    // key is never written and downstream defaults apply. Callers cannot tell
+    // "unset" from "explicitly default" today.
+    EnvVarGuard conf_guard("MC_TENT_CONF", "");
+    EnvVarGuard mode_guard("MC_URMA_BONDING_MODE", "bogus");
+    EnvVarGuard level_guard("MC_URMA_BONDING_LEVEL", "BOGUS-LOVEL");
+
+    Config config;
+    ASSERT_TRUE(ConfigHelper().loadFromEnv(config).ok());
+    EXPECT_FALSE(config.contains("transports/ub/bonding_mode"));
+    EXPECT_FALSE(config.contains("transports/ub/bonding_level"));
+}
+
 TEST(TransferEngineConfigOverrideTest,
      RegisterLocalMemoryIgnoresIncompatibleCallerLocation) {
 #ifdef _WIN32
