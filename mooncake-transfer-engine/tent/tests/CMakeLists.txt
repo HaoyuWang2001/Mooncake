@@ -915,6 +915,16 @@ target_include_directories(tent_segment_desc_retry_test
                            PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 add_test(NAME tent_segment_desc_retry_test COMMAND tent_segment_desc_retry_test)
 
+add_executable(tent_rpc_port_fallback_test rpc_port_fallback_test.cpp)
+target_link_libraries(tent_rpc_port_fallback_test PRIVATE gtest gtest_main
+                                                         tent_link_group)
+if(TARGET asio_shared)
+  target_link_libraries(tent_rpc_port_fallback_test PRIVATE asio_shared)
+endif()
+target_include_directories(tent_rpc_port_fallback_test
+                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+add_test(NAME tent_rpc_port_fallback_test COMMAND tent_rpc_port_fallback_test)
+
 if(USE_MEMFABRIC)
   add_executable(tent_memfabric_transport_test memfabric_transport_test.cpp)
   target_link_libraries(tent_memfabric_transport_test PRIVATE gtest gtest_main
