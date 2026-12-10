@@ -260,6 +260,187 @@ TEST_F(SegmentDescRetryTest, SegmentUpdateNotificationReportsDeadPeer) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// SubscribeSegmentUpdate lifecycle.
+//
+// ControlService::onSubscribeSegmentUpdate() inserts the peer into the
+// SegmentManager subscriber set; the next synchronizeLocal() then pushes a
+// NotifySegmentUpdated to every subscriber. These tests drive that loop with a
+// real CoroRpcAgent subscriber so both the subscription RPC and the
+// failure-driven subscriber eviction are exercised end to end.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::string LoopbackAddr(uint16_t port) {
+    return "127.0.0.1:" + std::to_string(static_cast<unsigned>(port));
+}
+
+// Minimal RPC peer that only implements NotifySegmentUpdated.
+class SubscriberAgent {
+   public:
+    Status Start(bool fail_notifications = false) {
+        fail_ = fail_notifications;
+        server_ = std::make_unique<CoroRpcAgent>();
+        CHECK_STATUS(server_->registerFunction(
+            NotifySegmentUpdated,
+            [this](const std::string_view&, std::string&) {
+                calls_.fetch_add(1);
+                if (fail_.load()) {
+                    throw std::runtime_error("subscriber rejected update");
+                }
+            }));
+        CHECK_STATUS(server_->start(port_));
+        return Status::OK();
+    }
+
+    std::string addr() const { return LoopbackAddr(port_); }
+    int calls() const { return calls_.load(); }
+
+   private:
+    std::unique_ptr<CoroRpcAgent> server_;
+    uint16_t port_ = 0;
+    std::atomic<bool> fail_{false};
+    std::atomic<int> calls_{0};
+};
+
+class ControlServiceFixture {
+   public:
+    Status Start() {
+        service_ = std::make_unique<ControlService>("p2p", "", nullptr);
+        CHECK_STATUS(service_->start(port_));
+        return service_->segmentManager().updateLocal([](SegmentDesc& desc) {
+            desc.name = "subscribe-target";
+            desc.type = SegmentType::Memory;
+            desc.machine_id = "subscribe-machine";
+            return Status::OK();
+        });
+    }
+
+    std::string addr() const { return LoopbackAddr(port_); }
+    SegmentManager& manager() { return service_->segmentManager(); }
+
+   private:
+    std::unique_ptr<ControlService> service_;
+    uint16_t port_ = 0;
+};
+
+// Publishes once, which pushes one notification to every current subscriber.
+void Publish(ControlServiceFixture& fixture) {
+    EXPECT_TRUE(fixture.manager().synchronizeLocal().ok());
+}
+
+bool WaitForCalls(const SubscriberAgent& subscriber, int expected,
+                  std::chrono::milliseconds timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (subscriber.calls() >= expected) return true;
+        std::this_thread::sleep_for(5ms);
+    }
+    return subscriber.calls() >= expected;
+}
+
+// subscribeSegmentUpdateAsync() is fire-and-forget with no completion callback,
+// so the loopback subscription RPC gets a short grace period to land before the
+// first publication. Publishing must then be paced one notification at a time
+// so a late delivery cannot be mistaken for a second publish.
+void SubscribeAndSettle(ControlServiceFixture& fixture,
+                        SubscriberAgent& subscriber) {
+    ControlClient::subscribeSegmentUpdateAsync(fixture.addr(),
+                                               subscriber.addr());
+    std::this_thread::sleep_for(300ms);
+}
+
+}  // namespace
+
+TEST_F(SegmentDescRetryTest, SubscribeMakesThePeerReceiveSegmentUpdates) {
+    WithFreshCaller([&] {
+        ControlServiceFixture service;
+        ASSERT_TRUE(service.Start().ok());
+        SubscriberAgent subscriber;
+        ASSERT_TRUE(subscriber.Start().ok());
+
+        SubscribeAndSettle(service, subscriber);
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(subscriber, 1, 5s));
+        EXPECT_EQ(subscriber.calls(), 1);
+    });
+}
+
+TEST_F(SegmentDescRetryTest, DeadSubscriberDoesNotBlockLiveSubscriber) {
+    WithFreshCaller([&] {
+        ControlServiceFixture service;
+        ASSERT_TRUE(service.Start().ok());
+        SubscriberAgent subscriber;
+        ASSERT_TRUE(subscriber.Start().ok());
+
+        // A never-listening address plus the live subscriber. Publishing must
+        // still reach the live one; the failed delivery to the dead address
+        // only causes that entry to be evicted.
+        ControlClient::subscribeSegmentUpdateAsync(service.addr(),
+                                                   LoopbackAddr(9));
+        SubscribeAndSettle(service, subscriber);
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(subscriber, 1, 5s));
+
+        // The live subscriber survives the dead peer's eviction and keeps
+        // receiving every subsequent publication.
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(subscriber, 2, 5s));
+        EXPECT_EQ(subscriber.calls(), 2);
+    });
+}
+
+TEST_F(SegmentDescRetryTest, FailingSubscriberIsEvictedAfterNotifyFailure) {
+    WithFreshCaller([&] {
+        ControlServiceFixture service;
+        ASSERT_TRUE(service.Start().ok());
+        SubscriberAgent subscriber;
+        ASSERT_TRUE(subscriber.Start(/*fail_notifications=*/true).ok());
+
+        SubscribeAndSettle(service, subscriber);
+        // notifySegmentUpdatedAsync retries once, so one publication causes
+        // two handler invocations before the failure callback evicts the peer.
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(subscriber, 2, 5s));
+        EXPECT_EQ(subscriber.calls(), 2);
+
+        // Let the failure callback evict the peer, then publish again: an
+        // evicted subscriber must not be retried forever. The second sleep
+        // gives a would-be retry time to land before the count is checked.
+        std::this_thread::sleep_for(500ms);
+        Publish(service);
+        std::this_thread::sleep_for(200ms);
+        EXPECT_EQ(subscriber.calls(), 2);
+    });
+}
+
+TEST_F(SegmentDescRetryTest, ResubscribingAfterEvictionRestoresDelivery) {
+    WithFreshCaller([&] {
+        ControlServiceFixture service;
+        ASSERT_TRUE(service.Start().ok());
+        SubscriberAgent failing;
+        ASSERT_TRUE(failing.Start(/*fail_notifications=*/true).ok());
+
+        SubscribeAndSettle(service, failing);
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(failing, 2, 5s));
+
+        // Let the failure callback remove the evicted subscriber.
+        std::this_thread::sleep_for(500ms);
+
+        // The evicted peer must be able to subscribe again and receive
+        // updates: eviction removes the entry, it does not blacklist the
+        // address. One publication triggers a retry-once pair of handler
+        // calls, so the count advances by exactly two.
+        const int before = failing.calls();
+        SubscribeAndSettle(service, failing);
+        Publish(service);
+        ASSERT_TRUE(WaitForCalls(failing, before + 2, 5s));
+        EXPECT_EQ(failing.calls(), before + 2);
+    });
+}
+
 }  // namespace
 }  // namespace tent
 }  // namespace mooncake
