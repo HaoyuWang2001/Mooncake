@@ -2,6 +2,7 @@
 #include <glog/logging.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <span>
@@ -238,6 +239,106 @@ TEST_F(StandaloneClientTest, EnvVarEnablesStandaloneWithoutKwarg) {
                           second_buffer->size()),
               second_data);
     unsetenv("MOONCAKE_ENABLE_EMBEDDED_MASTER");
+}
+
+namespace {
+
+bool TentRuntimeRequested() {
+    const char* value = std::getenv("MC_USE_TENT");
+    return value != nullptr && std::string(value) == "1";
+}
+
+class ScopedEnv {
+   public:
+    ScopedEnv(const char* name, const std::string& value) : name_(name) {
+        const char* old = std::getenv(name);
+        if (old) {
+            old_value_ = old;
+            had_value_ = true;
+        }
+        setenv(name, value.c_str(), 1);
+    }
+
+    ~ScopedEnv() {
+        if (had_value_) {
+            setenv(name_.c_str(), old_value_.c_str(), 1);
+        } else {
+            unsetenv(name_.c_str());
+        }
+    }
+
+   private:
+    std::string name_;
+    std::string old_value_;
+    bool had_value_ = false;
+};
+
+}  // namespace
+
+// A malformed MC_TENT_CONF must abort setup instead of leaving the client half
+// initialized or spinning. Under TENT the engine refuses to construct, the
+// client retry loop exhausts and setup returns INTERNAL_ERROR.
+TEST_F(StandaloneClientTest, MalformedTentConfFailsSetupWithoutHanging) {
+    if (!TentRuntimeRequested()) {
+        GTEST_SKIP() << "needs MC_USE_TENT=1";
+    }
+    ScopedEnv conf("MC_TENT_CONF", "{");
+
+    const auto started = std::chrono::steady_clock::now();
+    auto result = client_->setup_internal(
+        "localhost", "P2PHANDSHAKE", 16 * 1024 * 1024, 16 * 1024 * 1024,
+        FLAGS_protocol, rdma_devices(),
+        /*master_server_addr=*/"",
+        /*transfer_engine=*/nullptr,
+        /*ipc_socket_path=*/"",
+        /*local_rpc_port=*/50052,
+        /*enable_ssd_offload=*/false,
+        /*start_offload_rpc_server=*/true,
+        /*ssd_offload_path=*/"",
+        /*tenant_id=*/"default",
+        /*enable_client_http_server=*/false,
+        /*client_http_port=*/DEFAULT_CLIENT_HTTP_PORT,
+        /*enable_embedded_master=*/true);
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ErrorCode::INTERNAL_ERROR);
+    EXPECT_LT(std::chrono::duration_cast<std::chrono::seconds>(elapsed).count(),
+              10)
+        << "setup must fail fast on an unreadable configuration";
+}
+
+// Pins the current error classification: an unreachable master and an engine
+// that cannot start from a bad configuration both collapse into
+// INTERNAL_ERROR. That is the DFX gap behind misfiled incidents (a config
+// mismatch looks like a connectivity failure); this test documents the status
+// quo so a future error-code split is a deliberate, visible change.
+TEST_F(StandaloneClientTest, UnreachableMasterAlsoReportsInternalError) {
+    if (!TentRuntimeRequested()) {
+        GTEST_SKIP() << "needs MC_USE_TENT=1";
+    }
+    // Keep the retry loop short; the assertion is about the error code, not
+    // about how many reconnect attempts the client makes.
+    ScopedEnv retries("MC_STORE_CLIENT_SETUP_RETRIES", "1");
+    const std::string unreachable_master =
+        "127.0.0.1:" + std::to_string(getFreeTcpPort());
+
+    auto result = client_->setup_internal(
+        "localhost", "P2PHANDSHAKE", 0, 0, FLAGS_protocol, rdma_devices(),
+        /*master_server_addr=*/unreachable_master,
+        /*transfer_engine=*/nullptr,
+        /*ipc_socket_path=*/"",
+        /*local_rpc_port=*/50052,
+        /*enable_ssd_offload=*/false,
+        /*start_offload_rpc_server=*/false,
+        /*ssd_offload_path=*/"",
+        /*tenant_id=*/"default",
+        /*enable_client_http_server=*/false,
+        /*client_http_port=*/DEFAULT_CLIENT_HTTP_PORT,
+        /*enable_embedded_master=*/false);
+
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ErrorCode::INTERNAL_ERROR);
 }
 
 }  // namespace testing
