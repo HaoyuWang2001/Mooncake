@@ -1192,5 +1192,207 @@ TEST(UbNativeDataPathTest, UbTransportRunsSelfReadWriteOverNativeControlPlane) {
     EXPECT_TRUE(transport.uninstall().ok());
 }
 
+// Shared harness for the bind() validation matrix. Each scenario needs a
+// freshly prepared endpoint: a rejected bind permanently moves the endpoint to
+// kFailed, so the cases must not reuse one another's endpoint.
+struct BindMatrixFixture {
+    std::shared_ptr<FakeUrmaAdapter> adapter;
+    std::shared_ptr<UbContext> context;
+    std::unique_ptr<EndpointStore> store;
+    std::shared_ptr<UbEndpoint> endpoint;
+
+    bool setup(uint32_t jetty_count = 1) {
+        adapter = std::make_shared<FakeUrmaAdapter>(fakeDevice());
+        if (!adapter->initialize().ok()) return false;
+        context = std::make_shared<UbContext>(0, fakeDevice(), adapter);
+        if (!context->initialize(1, JfcOptions{}).ok()) return false;
+        store = std::make_unique<EndpointStore>(adapter, 1, jetty_count);
+        return store
+            ->getOrCreate(UbEndpointKey{0, 9, 0, "peer@ub:fake0:eid0"},
+                          context, endpoint)
+            .ok();
+    }
+
+    bool makePeer(UbBootstrapDesc& peer, uint64_t segment_generation = 7) {
+        return endpoint
+            ->makeBootstrapDesc("segment", "local", "peer", segment_generation,
+                                peer)
+            .ok();
+    }
+
+    void teardown() {
+        EXPECT_TRUE(store->clear().ok());
+        EXPECT_TRUE(context->shutdown().ok());
+        EXPECT_TRUE(adapter->shutdown().ok());
+    }
+};
+
+TEST(UbNativeDataPathTest, BindRejectsPeerReplyMessage) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.reply_msg = "bonding level mismatch";
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsRpcServiceError());
+    EXPECT_NE(std::string(status.ToString()).find("bonding level mismatch"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsUnsupportedProtocolVersion) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.protocol_version = UbBootstrapDesc::kProtocolVersion + 1;
+    EXPECT_TRUE(fixture.endpoint->bind(peer).IsInvalidArgument());
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsMissingEid) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.local_eid.clear();
+    EXPECT_TRUE(fixture.endpoint->bind(peer).IsInvalidArgument());
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsZeroEndpointGeneration) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.endpoint_generation = 0;
+    EXPECT_TRUE(fixture.endpoint->bind(peer).IsInvalidArgument());
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsJettyIdCountMismatch) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.jetty_ids.push_back(peer.jetty_ids.front() + 100);
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("Jetty count"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsUasidCountMismatch) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.jetty_uasids.push_back(peer.jetty_uasids.front());
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("UASID count"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsRjettyContextCountMismatch) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.jetty_contexts.push_back("fake-peer-rjetty-extra");
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("rjetty context count"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsZeroJettyId) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.jetty_ids[0] = 0;
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("zero Jetty ID"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRejectsEmptyRjettyContext) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    peer.jetty_contexts[0].clear();
+    const auto status = fixture.endpoint->bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("empty rjetty context"),
+              std::string::npos);
+    EXPECT_TRUE(fixture.endpoint->failed());
+    fixture.teardown();
+}
+
+TEST(UbNativeDataPathTest, BindRequiresPreparedEndpoint) {
+    auto adapter = std::make_shared<FakeUrmaAdapter>(fakeDevice());
+    ASSERT_TRUE(adapter->initialize().ok());
+    auto context = std::make_shared<UbContext>(0, fakeDevice(), adapter);
+    ASSERT_TRUE(context->initialize(1, JfcOptions{}).ok());
+    // Construct directly (bypassing EndpointStore::getOrCreate, which calls
+    // prepare()) so bind() sees an uninitialized endpoint.
+    UbEndpoint endpoint(UbEndpointKey{0, 9, 0, "peer@ub:fake0:eid0"}, context,
+                        adapter, 1);
+    UbBootstrapDesc peer;
+    peer.local_eid = fakeDevice().eid;
+    peer.endpoint_generation = 100;
+    peer.jetty_ids = {777};
+    peer.jetty_uasids = {0};
+    peer.jetty_contexts = {"fake-peer-rjetty"};
+    peer.trans_mode = "RC";
+    const auto status = endpoint.bind(peer);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("prepared before bind"),
+              std::string::npos);
+    EXPECT_EQ(endpoint.state(), UbEndpoint::State::kUninitialized);
+    EXPECT_TRUE(context->shutdown().ok());
+    EXPECT_TRUE(adapter->shutdown().ok());
+}
+
+TEST(UbNativeDataPathTest,
+     BindIsIdempotentForSamePeerAndRejectsOtherGeneration) {
+    BindMatrixFixture fixture;
+    ASSERT_TRUE(fixture.setup());
+    UbBootstrapDesc peer;
+    ASSERT_TRUE(fixture.makePeer(peer));
+    ASSERT_TRUE(fixture.endpoint->bind(peer).ok());
+    EXPECT_TRUE(fixture.endpoint->ready());
+    // The exact same descriptor is accepted again without side effects.
+    EXPECT_TRUE(fixture.endpoint->bind(peer).ok());
+    EXPECT_TRUE(fixture.endpoint->ready());
+    // A different endpoint generation is a different incarnation: the ready
+    // endpoint must refuse silently rebinding to it.
+    UbBootstrapDesc other_generation = peer;
+    other_generation.endpoint_generation += 1;
+    const auto status = fixture.endpoint->bind(other_generation);
+    EXPECT_TRUE(status.IsInvalidArgument());
+    EXPECT_NE(std::string(status.ToString()).find("another peer generation"),
+              std::string::npos);
+    // The refusal does not tear down the healthy binding.
+    EXPECT_TRUE(fixture.endpoint->ready());
+    EXPECT_EQ(fixture.endpoint->peerGeneration(), peer.endpoint_generation);
+    fixture.teardown();
+}
+
 }  // namespace
 }  // namespace mooncake::tent::ub
