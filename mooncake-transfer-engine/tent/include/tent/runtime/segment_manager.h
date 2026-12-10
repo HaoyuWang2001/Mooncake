@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -35,7 +36,20 @@
 // Fallback refresh interval for cached remote SegmentDesc. Invalidation
 // normally comes from the best-effort SegmentUpdate push; this TTL only bounds
 // staleness if a push is lost.
-#define TENT_SEGMENT_DESC_TTL_MS (60 * 60 * 1000)  // 1h
+//
+// Milliseconds, one hour by default. TENT_SEGMENT_DESC_TTL_MS overrides it so
+// tests can exercise expiry without waiting an hour; the value is read on each
+// refresh check, which is negligible next to the cache lookup itself.
+inline uint64_t segmentDescTtlMs() {
+    constexpr uint64_t kDefaultTtlMs = 60ull * 60ull * 1000ull;  // 1h
+    if (const char* env = std::getenv("TENT_SEGMENT_DESC_TTL_MS")) {
+        try {
+            return std::stoull(env);
+        } catch (...) {
+        }
+    }
+    return kDefaultTtlMs;
+}
 
 namespace mooncake {
 namespace tent {

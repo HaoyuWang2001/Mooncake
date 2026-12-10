@@ -26,6 +26,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <string>
 #include <thread>
@@ -511,6 +512,126 @@ TEST(SegmentTrackerTest, ConcurrentWritersVsSnapshotReaders) {
 
     EXPECT_EQ(failures.load(), 0);
     EXPECT_TRUE(buffersOf(manager->getLocal()).empty());
+}
+
+namespace {
+
+// Env override used by segmentDescTtlMs(); scoped so cases cannot leak state.
+class TtlEnvGuard {
+   public:
+    explicit TtlEnvGuard(const std::string& value) {
+        const char* old = std::getenv("TENT_SEGMENT_DESC_TTL_MS");
+        if (old) {
+            old_value_ = old;
+            had_value_ = true;
+        }
+        setenv("TENT_SEGMENT_DESC_TTL_MS", value.c_str(), 1);
+    }
+
+    ~TtlEnvGuard() {
+        if (had_value_) {
+            setenv("TENT_SEGMENT_DESC_TTL_MS", old_value_.c_str(), 1);
+        } else {
+            unsetenv("TENT_SEGMENT_DESC_TTL_MS");
+        }
+    }
+
+   private:
+    std::string old_value_;
+    bool had_value_ = false;
+};
+
+// Registry that hands out a minimal remote descriptor and counts fetches, so a
+// test can tell a cache hit from a re-fetch.
+class CountingRegistry : public SegmentRegistry {
+   public:
+    Status getSegmentDesc(SegmentDescRef& desc,
+                          const std::string& segment_name) override {
+        fetches.fetch_add(1, std::memory_order_relaxed);
+        desc = std::make_shared<SegmentDesc>();
+        desc->name = segment_name;
+        desc->type = SegmentType::Memory;
+        desc->machine_id = "remote_machine";
+        return Status::OK();
+    }
+
+    Status putSegmentDesc(SegmentDescRef&) override { return Status::OK(); }
+    Status deleteSegmentDesc(const std::string&) override {
+        return Status::OK();
+    }
+
+    std::atomic<int> fetches{0};
+};
+
+SegmentID OpenRemoteSegment(SegmentManager& manager) {
+    SegmentID handle = 0;
+    EXPECT_TRUE(manager.openRemote(handle, "remote_segment").ok());
+    return handle;
+}
+
+}  // namespace
+
+TEST(SegmentManagerTest, TtlDefaultsToOneHourAndIgnoresMalformedOverride) {
+    {
+        TtlEnvGuard guard("not-a-number");
+        EXPECT_EQ(segmentDescTtlMs(), 60ull * 60ull * 1000ull);
+    }
+    {
+        TtlEnvGuard guard("");
+        // stoull("") throws invalid_argument and falls back to the default.
+        EXPECT_EQ(segmentDescTtlMs(), 60ull * 60ull * 1000ull);
+    }
+    EXPECT_EQ(segmentDescTtlMs(), 60ull * 60ull * 1000ull);
+}
+
+TEST(SegmentManagerTest, RemoteDescIsCachedWithinTtl) {
+    TtlEnvGuard guard("60000");
+    auto registry = std::make_unique<CountingRegistry>();
+    auto* counts = registry.get();
+    auto manager = std::make_unique<SegmentManager>(std::move(registry));
+    const SegmentID handle = OpenRemoteSegment(*manager);
+
+    SegmentDescRef first;
+    ASSERT_TRUE(manager->getRemoteCached(first, handle).ok());
+    SegmentDescRef second;
+    ASSERT_TRUE(manager->getRemoteCached(second, handle).ok());
+    EXPECT_EQ(first.get(), second.get());
+    EXPECT_EQ(counts->fetches.load(), 1);
+}
+
+TEST(SegmentManagerTest, RemoteDescIsRefetchedAfterTtlExpiry) {
+    // 1ms TTL: the second lookup always crosses the window.
+    TtlEnvGuard guard("1");
+    auto registry = std::make_unique<CountingRegistry>();
+    auto* counts = registry.get();
+    auto manager = std::make_unique<SegmentManager>(std::move(registry));
+    const SegmentID handle = OpenRemoteSegment(*manager);
+
+    SegmentDescRef first;
+    ASSERT_TRUE(manager->getRemoteCached(first, handle).ok());
+    EXPECT_EQ(counts->fetches.load(), 1);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
+    SegmentDescRef second;
+    ASSERT_TRUE(manager->getRemoteCached(second, handle).ok());
+    EXPECT_NE(first.get(), second.get());
+    EXPECT_EQ(counts->fetches.load(), 2);
+}
+
+TEST(SegmentManagerTest, InvalidationForcesRefetchDespiteLongTtl) {
+    TtlEnvGuard guard("60000");
+    auto registry = std::make_unique<CountingRegistry>();
+    auto* counts = registry.get();
+    auto manager = std::make_unique<SegmentManager>(std::move(registry));
+    const SegmentID handle = OpenRemoteSegment(*manager);
+
+    SegmentDescRef first;
+    ASSERT_TRUE(manager->getRemoteCached(first, handle).ok());
+    ASSERT_TRUE(manager->invalidateRemote(handle).ok());
+    SegmentDescRef second;
+    ASSERT_TRUE(manager->getRemoteCached(second, handle).ok());
+    EXPECT_EQ(counts->fetches.load(), 2);
 }
 
 }  // namespace tent
