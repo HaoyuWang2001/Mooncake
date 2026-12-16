@@ -146,13 +146,6 @@ struct VSegmentManagerStats {
     size_t pending_creations{0};
 };
 
-struct PartitionEvictionUsage {
-    uint64_t capacity_bytes{0};
-    uint64_t used_bytes{0};
-    uint64_t max_allocation_bytes{0};
-    std::set<std::string> writable_vsegments;
-};
-
 // ObjectMetadata is authoritative after recovery. These references are used
 // once, before serving traffic, to remove allocator state left behind by a
 // crash between the vsegment-state and object-metadata durable records.
@@ -249,9 +242,6 @@ class VSegmentManager {
         const std::vector<PendingReservation>& pending_reservations = {});
     bool FindView(const std::string& vsegment_id, VSegmentView* view) const;
     VSegmentManagerStats Stats() const;
-    PartitionEvictionUsage EvictionUsage(
-        const std::string& profile_name = {},
-        uint64_t minimum_allocation_bytes = 0) const;
     // 注入运行时坏端点排除集提供者（te_endpoint 与 segment_name 双形式）。
     // 物理分配（CreateSingleFlight）时调用获取快照，跳过其中的段，避免把
     // 新 vsegment 的条带成员落在已判死的物理段上。锁序：manager mutex_ →
@@ -295,7 +285,6 @@ class VSegmentManager {
     uint64_t config_generation_{0};
     uint64_t quota_bytes_{0};
     uint64_t capacity_bytes_{0};
-    std::unordered_map<std::string, uint64_t> profile_capacity_bytes_;
     std::string default_profile_;
     std::unordered_map<std::string, VSegmentProfile> profiles_;
     std::vector<PartitionVSegmentConfig> quota_configs_;

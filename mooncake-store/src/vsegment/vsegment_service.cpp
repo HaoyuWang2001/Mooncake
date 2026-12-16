@@ -300,22 +300,6 @@ VSegmentService::SnapshotAllPartitions() {
     return snapshots;
 }
 
-std::vector<std::string> VSegmentService::InstalledPartitionIds() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<std::string> ids;
-    ids.reserve(partitions_.size());
-    for (const auto& [id, manager] : partitions_) ids.push_back(id);
-    return ids;
-}
-
-PartitionEvictionUsage VSegmentService::EvictionUsage(
-    const std::string& partition_id, const std::string& profile_name,
-    uint64_t minimum_allocation_bytes) {
-    auto manager = FindPartition(partition_id);
-    return manager ? manager->EvictionUsage(profile_name, minimum_allocation_bytes)
-                   : PartitionEvictionUsage{};
-}
-
 ErrorCode VSegmentService::ReconcileObjectReferences(
     const std::string& partition_id,
     const std::vector<VSegmentObjectReference>& references,

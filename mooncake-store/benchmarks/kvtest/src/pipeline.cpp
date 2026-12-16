@@ -142,7 +142,7 @@ bool PipelineWriter::Start(std::string *error) {
     metrics_.Freeze();
     phase_state_.store(static_cast<int>(PhaseState::kDraining),
                        std::memory_order_release);
-    if (sender_ != nullptr) sender_->Stop();
+    if (sender_ != nullptr) sender_->Drain();
     phase_state_.store(static_cast<int>(PhaseState::kStopped),
                        std::memory_order_release);
     running_.store(false, std::memory_order_release);
@@ -571,7 +571,7 @@ bool PipelineDispatcher::Dispatch(NotifyBatch batch) {
         if (pool_.Submit(job)) return true;
         if (config_.notify_overflow != "block") {
             dropped_.fetch_add(1, std::memory_order_relaxed);
-            return true;
+            return false;
         }
         if (stopping_.load(std::memory_order_acquire)) return false;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -589,7 +589,6 @@ bool PipelineDispatcher::Drain(std::chrono::milliseconds timeout) {
 
 void PipelineDispatcher::Stop() {
     stopping_.store(true, std::memory_order_release);
-    pool_.StopNow();
     pool_.Stop();
 }
 

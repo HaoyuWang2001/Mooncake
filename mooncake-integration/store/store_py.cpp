@@ -26,11 +26,9 @@
 #include "integration_utils.h"
 #include "buffer_pool.h"
 
-#include "spdiag_program_name.h"
-
 #define SPDIAG_PERF_DEF_FILE "mooncake_perf_points.def"
-#define SPDIAG_PROGRAM_NAME mooncake::SpDiagProgramName("mooncake_store")
-#include "mooncake_spdiag.h"
+#define SPDIAG_PROGRAM_NAME "mooncake_store"
+#include "spdiag/auto_perf.h"
 
 namespace py = pybind11;
 
