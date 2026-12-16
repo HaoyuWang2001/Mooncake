@@ -49,10 +49,11 @@ inline std::string FormatTransferSegment(const RequestTimingStash &st,
             slice_count = tt.slices.size();
             bytes = tt.total_bytes;
         }
-        os << "engine[tent] admit_us[" << admit << "] queue_prep_us["
-           << queue_prep << "] wire_span_us[" << wire_span
-           << "] propagate_us[" << propagate << "] slice_count[" << slice_count
-           << "] bytes[" << bytes << "]";
+        os << "engine[tent] transfer_us[" << total_us << "] admit_us["
+           << admit << "] queue_prep_us[" << queue_prep
+           << "] wire_span_us[" << wire_span << "] propagate_us["
+           << propagate << "] slice_count[" << slice_count << "] bytes["
+           << bytes << "]";
         return os.str();
     }
     int64_t submit = 0, queue = 0, urma = 0, teardown = 0, umin = 0, uavg = 0,

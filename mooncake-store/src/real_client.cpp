@@ -162,9 +162,7 @@ void EmitPutFamilyBreakdown(const char *op, const std::string &key,
                             const RequestTimingStash &st,
                             const std::string &local_endpoint) {
     if (!sampled && ok) return;
-    const bool have_transfer =
-        st.ub_timing.has_value() || st.tent_timing.has_value();
-    const int64_t transfer_total_us = have_transfer ? st.transfer_us : 0;
+    const int64_t transfer_total_us = st.transfer_us;
     MC_LOG(INFO) << "breakdown[" << op << "] key[" << key << "] status["
                  << status << "] size[" << payload_bytes << "] replicas["
                  << st.replicas << "] start_time[" << FormatWallClock(t0_wall)

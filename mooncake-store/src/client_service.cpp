@@ -7690,12 +7690,14 @@ ErrorCode Client::TransferData(
     const auto wait_end =
         breakdown_log ? std::chrono::steady_clock::now()
                       : std::chrono::steady_clock::time_point{};
-    // Feed the per-request timing stash for the breakdown[op] line.
+    // Feed the per-request timing stash for the breakdown[op] line.  A
+    // request may issue several transfers; merge them into an envelope
+    // instead of letting the last one overwrite the earlier attempts.
     if (strategy == TransferStrategy::TRANSFER_ENGINE) {
         if (auto tent = future->tentTiming(); tent.has_value()) {
-            g_request_timing.tent_timing = std::move(tent);
+            MergeTentTiming(g_request_timing.tent_timing, std::move(tent));
         } else {
-            g_request_timing.ub_timing = future->ubTiming();
+            MergeUbTiming(g_request_timing.ub_timing, future->ubTiming());
         }
     }
     if (result != ErrorCode::OK && failed_endpoints)
@@ -8112,6 +8114,23 @@ std::vector<tl::expected<int64_t, ErrorCode>> Client::BatchTransferWriteRanges(
                         const ErrorCode result = write.future
                                                      ? write.future->get()
                                                      : write.future.error();
+                        // Feed the per-request timing stash for the
+                        // breakdown[op] line.  Each pending replica has its
+                        // own future; merge all completed attempts into one
+                        // envelope rather than overwriting.
+                        if (write.future &&
+                            write.future->strategy() ==
+                                TransferStrategy::TRANSFER_ENGINE) {
+                            if (auto tent = write.future->tentTiming();
+                                tent.has_value()) {
+                                MergeTentTiming(
+                                    g_request_timing.tent_timing,
+                                    std::move(tent));
+                            } else {
+                                MergeUbTiming(g_request_timing.ub_timing,
+                                              write.future->ubTiming());
+                            }
+                        }
                         if (result != ErrorCode::OK && failed_endpoints &&
                             !write.endpoint.empty()) {
                             failed_endpoints->insert(write.endpoint);

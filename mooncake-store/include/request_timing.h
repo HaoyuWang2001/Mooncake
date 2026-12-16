@@ -15,6 +15,7 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 
 #include "transfer_task.h"
 
@@ -107,6 +108,72 @@ inline void AccumulateQueryTiming(RequestTimingStash& stash, int64_t route_us,
     stash.query_rpc_us += rpc_us;
     stash.query_retry_us += retry_us;
     stash.query_retry_count += retry_count;
+}
+
+// Envelope-merge one completed TENT transfer's timing into dst.  A single
+// write request can wait on several transfer futures (one per replica); the
+// merged record spans from the earliest first-phase stamp to the latest
+// terminal/ready stamp, with byte/slice totals summed.  Mirrors the
+// aggregation semantics in collect_tent_timing (0 is a sentinel for "unset").
+inline void MergeTentTiming(TentTransferTiming& dst,
+                            const TentTransferTiming& src) {
+    if (src.start_ns > 0 && (dst.start_ns == 0 || src.start_ns < dst.start_ns))
+        dst.start_ns = src.start_ns;
+    if (src.dispatch_ns > 0 &&
+        (dst.dispatch_ns == 0 || src.dispatch_ns < dst.dispatch_ns))
+        dst.dispatch_ns = src.dispatch_ns;
+    if (src.first_post_ns > 0 &&
+        (dst.first_post_ns == 0 || src.first_post_ns < dst.first_post_ns))
+        dst.first_post_ns = src.first_post_ns;
+    if (src.terminal_ns > dst.terminal_ns) dst.terminal_ns = src.terminal_ns;
+    if (src.ready_ns > dst.ready_ns) dst.ready_ns = src.ready_ns;
+    dst.total_bytes += src.total_bytes;
+    dst.slices.insert(dst.slices.end(), src.slices.begin(), src.slices.end());
+}
+
+inline void MergeTentTiming(std::optional<TentTransferTiming>& dst,
+                            std::optional<TentTransferTiming> src) {
+    if (!src.has_value()) return;
+    if (!dst.has_value()) {
+        dst = std::move(src);
+        return;
+    }
+    MergeTentTiming(*dst, *src);
+}
+
+// Envelope-merge one completed UB/classic transfer's timing into dst.  Same
+// multi-replica rationale as MergeTentTiming; min/max wire times use the
+// slice_count == 0 sentinel guard from collect_ub_timing.
+inline void MergeUbTiming(UbTransferTiming& dst, const UbTransferTiming& src) {
+    if (src.submit_ts > 0 &&
+        (dst.submit_ts == 0 || src.submit_ts < dst.submit_ts))
+        dst.submit_ts = src.submit_ts;
+    if (src.first_post_ts > 0 &&
+        (dst.first_post_ts == 0 || src.first_post_ts < dst.first_post_ts))
+        dst.first_post_ts = src.first_post_ts;
+    if (src.last_done_ts > dst.last_done_ts)
+        dst.last_done_ts = src.last_done_ts;
+    if (src.ready_ts > dst.ready_ts) dst.ready_ts = src.ready_ts;
+    if (src.slice_count > 0) {
+        if (dst.slice_count == 0 || src.wire_max_ns > dst.wire_max_ns)
+            dst.wire_max_ns = src.wire_max_ns;
+        if (dst.slice_count == 0 || src.wire_min_ns < dst.wire_min_ns)
+            dst.wire_min_ns = src.wire_min_ns;
+    }
+    dst.wire_sum_ns += src.wire_sum_ns;
+    dst.slice_count += src.slice_count;
+    dst.total_bytes += src.total_bytes;
+    dst.slices.insert(dst.slices.end(), src.slices.begin(), src.slices.end());
+}
+
+inline void MergeUbTiming(std::optional<UbTransferTiming>& dst,
+                          std::optional<UbTransferTiming> src) {
+    if (!src.has_value()) return;
+    if (!dst.has_value()) {
+        dst = std::move(src);
+        return;
+    }
+    MergeUbTiming(*dst, *src);
 }
 
 }  // namespace mooncake
