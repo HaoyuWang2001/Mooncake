@@ -6,6 +6,9 @@ the notification queue, Mooncake calls, and metric collection in C++; Python is
 not part of the request path. Peer notifications can use either HTTP or YLT
 `coro_rpc` (`notify_transport=http|rpc`); the control plane always uses HTTP.
 
+Internal design (module responsibilities, state machines, thread model,
+shutdown sequence): see [DESIGN.md](DESIGN.md)（设计说明书）.
+
 ## Build
 
 Enable the normal Mooncake benchmark targets:
