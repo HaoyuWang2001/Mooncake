@@ -1515,6 +1515,11 @@ class RealClient : public PyClient {
     bool can_use_direct_memory_read(const Replica::Descriptor &replica,
                                     void *buffer, size_t size) const;
 
+    // The caller validates buffer counts and capacity before building slices.
+    std::optional<std::vector<Slice>> direct_read_slices(
+        const Replica::Descriptor &replica, const std::vector<void *> &buffers,
+        const std::vector<size_t> &sizes) const;
+
     // DFS replicas whose fs adapter accepts arbitrary host read buffers are
     // read straight into host destinations; device destinations, more than
     // IOV_MAX destinations and other DFS adapters keep the staging buffer.
