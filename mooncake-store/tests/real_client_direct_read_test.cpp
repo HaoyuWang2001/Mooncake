@@ -35,8 +35,44 @@ class DirectGpuReadTest : public ::testing::Test {
             MemoryReplica(replica_protocol), buffer, size);
     }
 
+    auto VSegmentReadSlices(const std::vector<void *> &buffers,
+                            const std::vector<size_t> &sizes) const {
+        const Replica::Descriptor replica{
+            .id = 1,
+            .descriptor_variant =
+                VSegmentDescriptor{"partition", "vs", 48, 96, ""},
+            .status = ReplicaStatus::COMPLETE,
+        };
+        return client_.direct_read_slices(replica, buffers, sizes);
+    }
+
     RealClient client_;
 };
+
+TEST_F(DirectGpuReadTest, VSegmentPreservesMultiBufferDestinations) {
+    char first[32], second[64];
+    auto slices = VSegmentReadSlices({first, second}, {32, 64});
+
+    ASSERT_TRUE(slices);
+    ASSERT_EQ(slices->size(), 2u);
+    EXPECT_EQ((*slices)[0].ptr, first);
+    EXPECT_EQ((*slices)[0].size, 32u);
+    EXPECT_EQ((*slices)[1].ptr, second);
+    EXPECT_EQ((*slices)[1].size, 64u);
+}
+
+TEST_F(DirectGpuReadTest, VSegmentSkipsEmptyAndUnusedCapacity) {
+    char first[32], second[128], unused[16];
+    auto slices =
+        VSegmentReadSlices({first, nullptr, second, unused}, {32, 0, 128, 16});
+
+    ASSERT_TRUE(slices);
+    ASSERT_EQ(slices->size(), 2u);
+    EXPECT_EQ((*slices)[0].ptr, first);
+    EXPECT_EQ((*slices)[0].size, 32u);
+    EXPECT_EQ((*slices)[1].ptr, second);
+    EXPECT_EQ((*slices)[1].size, 64u);
+}
 
 TEST_F(DirectGpuReadTest, NvlinkReplicaAcceptsUnregisteredLocalEndpoint) {
     SetProtocol("rdma");

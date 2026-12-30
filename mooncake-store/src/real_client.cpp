@@ -9999,6 +9999,33 @@ void RealClient::KickPrefetchForDiskHeadedKeys(
     prefetcher_->TriggerPrefetch(disk_keys, /*ignore_cooldown=*/true);
 }
 
+std::optional<std::vector<Slice>> RealClient::direct_read_slices(
+    const Replica::Descriptor &replica, const std::vector<void *> &buffers,
+    const std::vector<size_t> &sizes) const {
+    if (replica.is_vsegment_replica()) {
+        // The VSegment planner requires nonempty slices covering exactly the
+        // object length. Keep the caller's addresses, including GPU pointers.
+        auto remaining = replica.get_vsegment_descriptor().length;
+        std::vector<Slice> slices;
+        slices.reserve(buffers.size());
+        for (size_t j = 0; j < buffers.size() && remaining > 0; ++j) {
+            const size_t length = std::min<uint64_t>(sizes[j], remaining);
+            if (length == 0) {
+                continue;
+            }
+            slices.push_back({buffers[j], length});
+            remaining -= length;
+        }
+        return slices;
+    }
+    if (replica.is_memory_replica() || replica.is_nof_replica() ||
+        (replica.is_dfs_replica() &&
+         can_use_direct_dfs_read(replica, buffers))) {
+        return SlicesFromBuffers(buffers, sizes);
+    }
+    return std::nullopt;
+}
+
 std::vector<tl::expected<int64_t, ErrorCode>>
 RealClient::batch_get_into_multi_buffers_internal(
     const std::vector<std::string> &keys,
@@ -10086,9 +10113,7 @@ RealClient::batch_get_into_multi_buffers_internal(
             results.emplace_back(tl::unexpected(ErrorCode::INVALID_REPLICA));
             continue;
         }
-        // Select best replica: prefer local MEMORY, any MEMORY, local NOF,
-        // any NOF, LOCAL_DISK, DFS, then DISK. Master may return multiple
-        // replicas in any order, so always scan.
+        // The master may return multiple replicas in any order.
         const auto *best_replica =
             SelectBestReplica(query_result_values.replicas, local_endpoints);
         if (!best_replica) {
@@ -10098,7 +10123,13 @@ RealClient::batch_get_into_multi_buffers_internal(
         }
         const auto replica = *best_replica;
         uint64_t total_size = calculate_total_size(replica);
+        const auto &buffers = all_buffers[i];
         const auto &sizes = all_sizes[i];
+        if (buffers.size() != sizes.size()) {
+            LOG(ERROR) << "Buffer count mismatch for key '" << key << "'";
+            results.emplace_back(tl::unexpected(ErrorCode::INVALID_PARAMS));
+            continue;
+        }
         uint64_t dst_total_size = 0;
         for (auto &size : sizes) {
             dst_total_size += size;
@@ -10110,20 +10141,19 @@ RealClient::batch_get_into_multi_buffers_internal(
             results.emplace_back(tl::unexpected(ErrorCode::INVALID_PARAMS));
             continue;
         }
-        // Create slices for this key's buffer
-        const auto &buffers = all_buffers[i];
-        std::vector<Slice> key_slices;
-        key_slices.reserve(buffers.size());
-        if (replica.is_memory_replica() || replica.is_nof_replica() ||
-            (replica.is_dfs_replica() &&
-             can_use_direct_dfs_read(replica, buffers))) {
-            // MEMORY / NOF: RDMA directly to the user buffers. DFS into host
-            // memory: the fs adapter reads directly to the user buffers.
-            for (size_t j = 0; j < buffers.size(); ++j) {
-                key_slices.emplace_back(Slice{buffers[j], sizes[j]});
-            }
-        } else if (replica.is_local_disk_replica() ||
-                   replica.is_disk_replica() || replica.is_dfs_replica()) {
+        if (auto slices = direct_read_slices(replica, buffers, sizes)) {
+            valid_operations.push_back(
+                {.key = key,
+                 .original_index = i,
+                 .query_result =
+                     FilterQueryResult(query_result_values, replica),
+                 .slices = std::move(*slices),
+                 .total_size = total_size});
+            results.emplace_back(static_cast<int64_t>(total_size));
+            continue;
+        }
+        if (replica.is_local_disk_replica() || replica.is_disk_replica() ||
+            replica.is_dfs_replica()) {
             // LOCAL_DISK: GPU buffers passed directly as scatter-gather slices
             // (zero-copy). DISK/DFS use a contiguous temp buffer at read time.
             if (valid_local_disk_ops.count(key)) {
@@ -10151,27 +10181,16 @@ RealClient::batch_get_into_multi_buffers_internal(
                             .is_local_disk = replica.is_local_disk_replica()});
             results.emplace_back(static_cast<int64_t>(total_size));
             continue;
-        } else {
-            LOG(ERROR) << "Unsupported replica type for key: " << key;
-            results.emplace_back(tl::unexpected(ErrorCode::INVALID_PARAMS));
-            continue;
         }
-
-        valid_operations.push_back(
-            {.key = key,
-             .original_index = i,
-             .query_result = FilterQueryResult(query_result_values, replica),
-             .slices = std::move(key_slices),
-             .total_size = total_size});
-        // Set success result (actual bytes transferred)
-        results.emplace_back(static_cast<int64_t>(total_size));
+        LOG(ERROR) << "Unsupported replica type for key: " << key;
+        results.emplace_back(tl::unexpected(ErrorCode::INVALID_PARAMS));
     }
     // Early return if no valid operations
     if (valid_operations.empty() && valid_local_disk_ops.empty()) {
         return results;
     }
 
-    // ---- Memory/NOF replica: existing BatchGet path ----
+    // ---- Direct reads, including VSegment, via BatchGet ----
     if (!valid_operations.empty()) {
         std::vector<std::string> batch_keys;
         std::vector<QueryResult> batch_query_results;
